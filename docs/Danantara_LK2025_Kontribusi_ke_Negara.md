@@ -367,12 +367,17 @@ Watch: (1) Putusan MK 407/PUU-XXIV/2026 — jika dikabulkan, Danantara wajib pub
 
 ### Badan Pelaksana BPI Danantara (sejak Keppres 30/2025, 24 Feb 2025)
 
-| Jabatan | Nama | Kapasitas Lain |
-|---|---|---|
-| CEO / Kepala Badan Pelaksana | **Rosan Roeslani** | Menteri Investasi / Kepala BKPM |
-| COO / Holding Operasional | **Dony Oskaria** | Kepala BP BUMN |
-| CIO / Holding Investasi | **Pandu Patria Sjahrir** | CEO PT DIM |
-| CTO | **Sigit Puji Santosa** | — |
+| Jabatan | Nama | Kapasitas Lain | Status |
+|---|---|---|---|
+| CEO / Kepala Badan Pelaksana | **Rosan Roeslani** | Menteri Investasi / Kepala BKPM | Aktif; rangkap pimpin DIM sejak Des 2026 |
+| COO / Holding Operasional | **Dony Oskaria** | Kepala BP BUMN | Aktif |
+| CIO / Holding Investasi | ~~**Pandu Patria Sjahrir**~~ | CEO PT DIM | **MUNDUR** efektif 30 Nov 2026 (diumumkan 1 Des 2026) |
+| CTO | **Sigit Puji Santosa** | — | Aktif |
+
+**Update Des 2026 — Pandu Sjahrir mundur:**  
+Pandu Patria Sjahrir mengundurkan diri efektif **30 November 2026**, diumumkan publik **1 Desember 2026**. Alasan resmi: *"fokus keluarga"*. Konteks: 6 hari setelah pemaparan ke DPR di mana DIM ROAE 0,8% diungkap (miss target 3,5%). Tidak ada pengganti CIO yang diumumkan. DIM kini dipimpin langsung oleh **Rosan Roeslani (CEO rangkap)**. Reuters: *"latest in a string of sudden exits by key financial leaders in the $1.5T G20 economy."* Bloomberg: *"unexpectedly… fresh uncertainty."*
+
+**Implikasi M5/MSCI:** Pandu adalah *face* dari dialog reformasi pasar modal Indonesia — bertemu Carlos Fernandez (Head MSCI EM) di New York Sep 2026, hadir di Bangkok roundtable Oct 13 2026. Kepergiannya menghilangkan primary MSCI engagement champion → P(reversal) bias negatif.
 
 **Catatan:** Rosan Roeslani tetap CEO sepanjang 2025–2026, tidak ada pergantian. Purbaya Yudha Sadewa adalah Menteri Keuangan (bukan pimpinan Danantara) yang dicopot 14 Sep 2026.
 
