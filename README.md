@@ -402,6 +402,11 @@ RED: M10 fiscal 100 · M11 dom 100 · M12 polrisk 96 · M4 cmdy 78 | ORANGE: M3 
 ⚡ SCD naik +14pp dari pagi (65→79); M11 dom 77→100 (7 komoditas spike: beras/cabai/bawang putih/daging sapi/daging ayam/telur/gula — Nataru pressure aktif); M6 narr 47→50 ORANGE | ATTACK ZONE DC+34 → spekulan rational attack regardless of coordination | PHK 90k YTD | 7 pangan spike
 Thesis #15 hari ke-9 TRIGGERED: CDS 103bps→192bps target (+89bps) | USDIDR 18,310→20,327 target (+2,017) | SBN 7.696→9.11% target (+141bps)
 
+**📅 Dec 3 2026** | SCD **72% 🔴 RED** | 5/13 | IHSG **5,413** · A/D **1.00** | CDS **104bps** | SBN **7.786%** | USDIDR **18,410** | Brent **$91.8/bbl** | Reserves **$146.8bn** (eff $138.8bn)
+RED: M10 fiscal 100 · M11 dom 100 · M12 polrisk 91 · M3 FX 77 · M4 cmdy 73 | YELLOW: M5 flow 37 · M8 bank 45 · M6 narr 48 · M2 sov 36 | GREEN: M9 mkt 10 · M1 bop 25 · M7 asean 17 · M13 uln 5
+🚨 **M3 FX ESKALASI → RED 77**: USDIDR 18,410 (+100 dari Nov 25) · vol 30d 30.78% (z=3.42 extreme) · ATTACK ZONE DC+31 | Subsidi run-rate **521%** (↑dari 419%) — Pertalite gap Rp7,612/L hike risk **RED** · Solar B50 gap Rp13,571/L RED · ICP $91.8 — margin ke $100 Bahlil hanya **$8.2/bbl** | Hormuz traffic **8% of pre-war** 🔴 | MSCI consultation 25% complete P(rev)=12% | Solar langka Dumai 500 sopir aksi · 1,000 pekerja aksi ke Danantara+Pertamina (Dec 1)
+Thesis #15 hari ke-17 TRIGGERED: 104→192bps (+88bps) · 18,410→20,327 (+10.4%) · 7.786→9.11% (+132bps) | all KS inactive | T+90=Feb 14 2027
+
 - **🤝 FERNANDEZ + PRABOWO DIRECT CALL — MSCI SOFTENING (Nov 23, Bloomberg Investigasi)**
 
 > ### 💡 MSCI CEO Discussed Avoiding Indonesia Downgrade — Dalio-Brokered Nov 10 Call
