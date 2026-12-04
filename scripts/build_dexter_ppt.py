@@ -52,10 +52,11 @@ def txt(s, text, l, t, w, h, sz=11, bold=False, color=C_WHT,
 
 def hdr(s, title, sub=""):
     box(s, 0, 0, 13.33, 0.85, C_RED)
-    txt(s, "DEXTER INTEL", 0.25, 0.04, 2.5, 0.35, sz=9, bold=True)
-    txt(s, title, 0.25, 0.42, 9.5, 0.4, sz=20, bold=True)
+    txt(s, "DEXTER INTEL", 0.25, 0.03, 2.5, 0.28, sz=9, bold=True)
     if sub:
-        txt(s, sub, 9.8, 0.52, 3.3, 0.3, sz=10, color=C_GOLD, align=PP_ALIGN.RIGHT)
+        # subtitle right-aligned on same row as badge — wide box prevents wrapping
+        txt(s, sub, 2.9, 0.03, 10.18, 0.28, sz=8.5, color=C_GOLD, align=PP_ALIGN.RIGHT)
+    txt(s, title, 0.25, 0.40, 12.8, 0.42, sz=19, bold=True)
 
 def ftr(s, text="4 Desember 2026 | Sadasa Research"):
     txt(s, text, 0.25, 7.15, 9, 0.28, sz=8, color=C_GRY)
@@ -398,13 +399,128 @@ def chart_gt_simple():
     fig.tight_layout(pad=0.5)
     return fig
 
+def chart_frameworks():
+    """6 research frameworks in 2×3 grid for general audience."""
+    fig, axes = plt.subplots(2, 3, figsize=(12.5, 4.0), facecolor=BG_HEX)
+    fig.set_facecolor(BG_HEX)
+    fws = [
+        {"name":"GREENSPAN-GUIDOTTI\nRESERVE ADEQUACY",
+         "rule":"cadev >= 1 year of short-term external debt",
+         "how":("M3 FX: Indonesia $146.8B vs ~$46B threshold (3.2x). BUT:\n"
+                "DNDF $8B = encumbered reserves. Effective $138.8B.\n"
+                "Dexter: G-G ratio + DNDF gap + import coverage (months)."),
+         "status":"Current G-G: 3.2x ADEQUATE | Effective: ~3.0x | /rr live",
+         "color":"#2ECC71"},
+        {"name":"BIG SHORT\nMETHODOLOGY",
+         "rule":"Divergence between official narrative and market fundamentals",
+         "how":("Burry: read the prospectus nobody reads.\n"
+                "Dexter: read BPK LHP, BI LKT, SULNI ZIP, DIM Annual Report.\n"
+                "3-question contrarian: 'Apa yang bisa salah?' before 'benar?'"),
+         "status":"/bs divergence scanner: 5 ranked gaps active | M6 Bayesian",
+         "color":"#F5C518"},
+        {"name":"MUNDELL-FLEMING\nIMPOSSIBLE TRINITY",
+         "rule":"Pick 2 of 3: capital mobility + fixed FX + monetary autonomy",
+         "how":("Indonesia claims all 3 = impossible equilibrium.\n"
+                "Flag fires when M3>45 + M10>65 + M5>60 simultaneously.\n"
+                "Forces policy compromise: defend IDR OR control inflation OR grow."),
+         "status":"Partial flag Nov-Dec 2026: M3=77, M10=100, M5=37",
+         "color":"#E83A3A"},
+        {"name":"SSS 3-PHASE\nTRANSMISSION MODEL",
+         "rule":"Stable -> Silent Crisis -> Active Transmission",
+         "how":("SCD <35: Stable. 35-65: Silent Crisis. >65: Active Transmission.\n"
+                "Transition confirmed by cross-module correlation:\n"
+                "5+ of 13 modules fire simultaneously = transmission underway."),
+         "status":"Current: ACTIVE TRANSMISSION | 5/13 cross-confirmed Dec 3",
+         "color":"#F39C12"},
+        {"name":"WALK-FORWARD\nBACKTEST FRAMEWORK",
+         "rule":"Validate on historical crises with no lookahead bias",
+         "how":("6 Indonesian crisis events: 2013, 2015, 2018, 2020, 2022, 2023.\n"
+                "Z-scores computed only from data available at time t.\n"
+                "Yahoo Finance + WorldGovernmentBonds daily bars (3d cache)."),
+         "status":"100% hit rate | 173d avg YELLOW lead | 4.9% false positive",
+         "color":"#9C27B0"},
+        {"name":"BAYESIAN CREDIBILITY\n(Sobel / Cheap-Talk)",
+         "rule":"Credibility = P(promise kept | track record)",
+         "how":("M6 engine: 27 historical announcements in DB.\n"
+                "BI: 50% keep rate (n=4); Kemenkeu: 42%; ESDM: 60%.\n"
+                "Bayesian update per new announcement. 'Stabil' = M6 adjustment."),
+         "status":"27 records DB seeded Dec 2026 | Active in M6 Narrative engine",
+         "color":"#1565C0"},
+    ]
+    for ax, fw in zip(axes.flat, fws):
+        ax.set_facecolor(fw["color"] + "15")
+        for sp in ax.spines.values():
+            sp.set_color(fw["color"]); sp.set_linewidth(1.2)
+        ax.tick_params(left=False, bottom=False, labelleft=False, labelbottom=False)
+        ax.text(0.03, 0.97, fw["name"], transform=ax.transAxes,
+                fontsize=8.5, fontweight="bold", color=fw["color"],
+                va="top", ha="left", linespacing=1.2)
+        ax.text(0.03, 0.73, fw["rule"], transform=ax.transAxes,
+                fontsize=7.5, color="#F5C518", va="top", ha="left", style="italic")
+        ax.text(0.03, 0.57, fw["how"], transform=ax.transAxes,
+                fontsize=6.8, color="white", va="top", ha="left", linespacing=1.3)
+        ax.text(0.03, 0.08, fw["status"], transform=ax.transAxes,
+                fontsize=6.5, color=fw["color"], va="bottom", ha="left",
+                fontweight="bold",
+                bbox=dict(facecolor=fw["color"]+"22", edgecolor=fw["color"],
+                          boxstyle="round,pad=0.3", lw=0.7))
+    fig.suptitle("Research Frameworks — Kerangka Teori & Metodologi Dexter",
+                 color="white", fontsize=11, fontweight="bold", y=1.01)
+    fig.tight_layout(pad=0.4)
+    return fig
+
+def chart_arch():
+    """High-level architecture: 5-layer horizontal flow."""
+    fig, ax = plt.subplots(figsize=(12.5, 3.5), facecolor=BG_HEX)
+    ax.set_facecolor(BG_HEX); ax.axis("off")
+    ax.set_xlim(0, 12.5); ax.set_ylim(0, 3.6)
+    layers = [
+        {"title":"DATA SOURCES","color":"#2d6a4f",
+         "items":["BI (SRBI/JIBOR/DNDF)","BPS (CPI/GDP/trade)",
+                  "IDX (IHSG/flow)","DJPPR (SBN own.)","Kemenkeu APBN KiTa",
+                  "Exa / Tavily (news)","Yahoo Finance","WGB (CDS hist.)"]},
+        {"title":"13 ENGINE MODULES","color":"#1565C0",
+         "items":["M1-M13 TypeScript","Morris-Shin GT (M3)","Calvo trap (M10)",
+                  "Diamond-Dybvig (M8)","Bayesian M6 engine","SULNI Tier-1 auto",
+                  "Freshness gate","ENV override pattern"]},
+        {"title":"SQLITE TIME-SERIES DB","color":"#7B1FA2",
+         "items":["macro_scores table","macro_theses (theses)","macro_series (TS)",
+                  "announcement_outcomes","Memory: index.sqlite",
+                  "Cron: jobs.json","Scratchpad: JSONL","dim_portfolio_alloc"]},
+        {"title":"AGENT CORE","color":"#E83A3A",
+         "items":["agent.ts (async gen)","LangChain wrappers","Claude / GPT-5.5",
+                  "SOUL.md 6 personas","Memory (BM25+vec)","Skills (SKILL.md)",
+                  "Context compaction","Tool executor"]},
+        {"title":"OUTPUTS","color":"#F39C12",
+         "items":["Dashboard :6080","/ Main SCD view","/bs Big Short",
+                  "/rr R&R + G-G","/ownership MSCI","WhatsApp (Baileys)",
+                  "Cron 08:00 WIB","CLI (pi-tui)"]},
+    ]
+    xs = [0.1, 2.6, 5.1, 7.6, 10.1]
+    cw = 2.3
+    for i, lay in enumerate(layers):
+        x = xs[i]; col = lay["color"]
+        ax.add_patch(plt.Rectangle((x, 2.9), cw, 0.6, facecolor=col, zorder=3))
+        ax.text(x+cw/2, 3.2, lay["title"], ha="center", va="center",
+                color="white", fontsize=7.5, fontweight="bold")
+        ax.add_patch(plt.Rectangle((x, 0.1), cw, 2.75, facecolor=col+"22",
+                                    edgecolor=col, lw=1.0, zorder=2))
+        for j, item in enumerate(lay["items"]):
+            ax.text(x+0.1, 2.68 - j*0.33, f"• {item}",
+                    ha="left", va="center", color="white", fontsize=6.2)
+        if i < len(layers) - 1:
+            ax.annotate("", xy=(xs[i+1], 3.2), xytext=(x+cw, 3.2),
+                        arrowprops=dict(arrowstyle="->", color="#F5C518", lw=2.0))
+    fig.tight_layout(pad=0.2)
+    return fig
+
 # ════════════════════════════════════════════════════════════════════════════
 #  SLIDES
 # ════════════════════════════════════════════════════════════════════════════
 prs = Presentation()
 prs.slide_width = Inches(13.33)
 prs.slide_height = Inches(7.5)
-TOTAL = 17
+TOTAL = 20
 
 # ── 1: Cover ─────────────────────────────────────────────────────────────────
 s = new_slide(prs)
@@ -586,10 +702,74 @@ Key design principles:
 5. Game theory logic (Morris-Shin, Calvo, D-D) adds non-linear stress amplification
 Daily freshness: 51 fresh, 0 critical stale as of Dec 3 2026.""")
 
-# ── 5: Framework ─────────────────────────────────────────────────────────────
+# ── 5: Research Frameworks ───────────────────────────────────────────────────
+s = new_slide(prs)
+hdr(s, "Research Frameworks — Kerangka Teori Dexter",
+    "G-G | Big Short | Mundell-Fleming | SSS | Backtest | Bayesian")
+ftr(s); num(s, 5, TOTAL)
+
+fig_fw = chart_frameworks(); buf_fw = fig2buf(fig_fw); plt.close(fig_fw)
+s.shapes.add_picture(buf_fw, Inches(0.1), Inches(0.92), Inches(13.1), Inches(5.1))
+
+txt(s, "Semua 6 framework di atas aktif secara simultan di setiap analisis Dexter. "
+       "Tidak ada 'mode' — kerangka berjalan paralel dan saling memperkuat satu sama lain.",
+    0.3, 6.1, 12.7, 0.38, sz=8.5, color=C_GRY)
+notes(s, """RESEARCH FRAMEWORKS
+6 kerangka teori yang mendasari desain Dexter:
+1. Greenspan-Guidotti: reserve adequacy rule — G-G ratio live di /rr dashboard
+2. Big Short: contrarian validation — /bs divergence scanner + 3-question Burry method
+3. Mundell-Fleming Trinity: impossibility detection — flag fires saat M3+M10+M5 semua tinggi
+4. SSS 3-Phase: transmission model — stable/silent/active detection via SCD level + cross-module count
+5. Walk-Forward Backtest: empirical validation — 100% hit rate, no lookahead bias
+6. Bayesian Credibility: announcement track record — M6 engine, 27 historical records DB
+
+Penting untuk media: Dexter BUKAN model prediksi. Ini adalah sistem deteksi dini berbasis
+multiple frameworks yang dikalibrasi di 6 krisis historis Indonesia.""")
+
+# ── 6: Architecture + Tech Stack ─────────────────────────────────────────────
+s = new_slide(prs)
+hdr(s, "Architecture — System Overview",
+    "Bun + TypeScript + LangChain + SQLite + Baileys")
+ftr(s); num(s, 6, TOTAL)
+
+fig_a = chart_arch(); buf_a = fig2buf(fig_a); plt.close(fig_a)
+s.shapes.add_picture(buf_a, Inches(0.1), Inches(0.92), Inches(13.1), Inches(3.75))
+
+# Tech stack chips
+stack_items = ["Bun runtime","TypeScript ESM strict","LangChain 0.3","better-sqlite3",
+               "@whiskeysockets/baileys","Playwright (scrape)","croner","python-pptx"]
+box(s, 0.2, 4.76, 12.9, 0.3, C_PNL)
+txt(s, "TECH STACK:", 0.35, 4.78, 1.5, 0.26, sz=8, bold=True, color=C_GOLD)
+for i, t in enumerate(stack_items):
+    sx = 1.9 + i * 1.38
+    box(s, sx, 4.76, 1.27, 0.3, C_BG, C_GRY)
+    txt(s, t, sx+0.05, 4.78, 1.17, 0.26, sz=7, color=C_GRY, align=PP_ALIGN.CENTER)
+
+# Design principles
+dp = [
+    ("NO ANY","TypeScript strict, ESM. No type escape hatch. CI: tsc --noEmit every push."),
+    ("FRESHNESS GATE","Every source TTL-gated. LOW CONFIDENCE banner if tier-1 stale."),
+    ("ENV ALWAYS WINS","12+ env overrides for govt firewalls (BI DNDF, OJK WAF, IDX CF)."),
+    ("WALK-FORWARD","6-crisis backtest — z-scores from past data only. No lookahead."),
+]
+for i,(k,v) in enumerate(dp):
+    dx = 0.2 + i * 3.25
+    box(s, dx, 5.15, 3.1, 1.15, C_PNL, C_GOLD)
+    txt(s, k, dx+0.1, 5.20, 2.9, 0.28, sz=9, bold=True, color=C_GOLD)
+    txt(s, v, dx+0.1, 5.52, 2.9, 0.68, sz=7.5, color=C_GRY)
+notes(s, """ARCHITECTURE
+5-layer flow: Data Sources -> 13 Engine Modules -> SQLite DB -> Agent Core -> Outputs.
+Agent.run() = async generator that yields typed AgentEvents for UI.
+Each turn: microcompact -> strip old thinking -> stream LLM -> execute tools concurrent.
+LLM providers auto-detected from model name prefix (claude-/gemini-/grok-/etc).
+WhatsApp gateway (Baileys): buffer group msgs until @mention, then send + history as context.
+Cron jobs survive restarts via SQLite store (.dexter/cron/jobs.json).
+Dashboard: plain Node HTTP server in scripts/dashboard.ts — no React/Vite overhead.""")
+
+# ── 7: Framework ─────────────────────────────────────────────────────────────
 s = new_slide(prs)
 hdr(s, "13-Module SCD Architecture", "Silent Crisis Detector | weights sum = 1.00")
-ftr(s); num(s, 5, TOTAL)
+ftr(s); num(s, 7, TOTAL)
 
 modules = [
     ("M1","BoP","Current account, FDI, sudden stop risk",0.07),
@@ -623,10 +803,10 @@ Impossible Trinity: M3>45 + M10>65 + M5>60 simultaneously → flag fires.
 SSS 3-phase: stable → silent_crisis → active_transmission.
 Thesis #15 (and #14) confirmed active_transmission phase.""")
 
-# ── 6: Current State ─────────────────────────────────────────────────────────
+# ── 8: Current State ─────────────────────────────────────────────────────────
 s = new_slide(prs)
 hdr(s, "Current State — Dec 3 2026", "SCD 72% RED | 5/13 modules cross-confirmed")
-ftr(s); num(s, 6, TOTAL)
+ftr(s); num(s, 8, TOTAL)
 
 scores = dict(m1=25,m2=36,m3=77,m4=73,m5=37,m6=48,m7=17,m8=45,m9=10,m10=100,m11=100,m12=91,m13=5)
 fig_b = chart_modules(scores); buf_b = fig2buf(fig_b); plt.close(fig_b)
@@ -649,11 +829,11 @@ ORANGE (45–64): M8=45
 Compare Oct 27 peak: SCD 93%. Dec 3 at 72% — Brent relief ($110→$91.8), CDS eased ($119→$104).
 5/13 cross-confirmed = transmission underway but velocity slower than Oct peak.""")
 
-# ── 7: Dashboard ─────────────────────────────────────────────────────────────
+# ── 9: Dashboard Screenshots ─────────────────────────────────────────────────
 s = new_slide(prs)
 hdr(s, "Dashboard — localhost:6080  (Live Screenshots Nov 13 2026)",
     "Main · Big Short /bs · R&R /rr · Ownership /ownership")
-ftr(s); num(s, 7, TOTAL)
+ftr(s); num(s, 9, TOTAL)
 
 shots = [
     (f"{SCREENSHOTS}/dashboard-main.png",    "/ Main Dashboard",    0.2,  0.95, 6.4, 3.0),
@@ -673,10 +853,68 @@ localhost:6080 serves 4 primary views.
 /rr R&R / Greenspan-Guidotti: IMF reserve adequacy + 7 R&R signals live.
 /ownership: MSCI reform condition chips (5 Fernandez conditions, all PENDING per Dec 3).""")
 
-# ── 8: FOMC ──────────────────────────────────────────────────────────────────
+# ── 10: Dashboard Per-Page ───────────────────────────────────────────────────
+s = new_slide(prs)
+hdr(s, "Dashboard — 4 Halaman & Fungsinya",
+    "localhost:6080 | / Main | /bs Big Short | /rr R&R | /ownership MSCI")
+ftr(s); num(s, 10, TOTAL)
+
+dashboards = [
+    ("/ MAIN DASHBOARD","GET /",
+     ("13 module panels — skor live dari macro_scores DB (bukan proxy).\n"
+      "Setiap panel: score/100, trend arrow, cross-confirmed indicator.\n"
+      "SCD gauge (weighted sum 0.04-0.16 per modul + Schelling amplifier).\n"
+      "Charts: bar chart 13 modul, SCD history, IHSG/IDR/CDS mini-charts.\n"
+      "Data: diupdate otomatis setelah setiap morning-check/SCD scan."),
+     "SCD gauge + 13 panels + charts", "#2ECC71"),
+    ("/bs BIG SHORT","GET /bs",
+     ("Burry-mode contrarian stress monitor — inti Dexter.\n"
+      "Divergence scanner: 5 gap terbesar antara narasi dan fundamental.\n"
+      "Trigger monitor: status ARMED/TRIGGERED per thesis aktif.\n"
+      "Transmission chain: 7 node berwarna by module stress level.\n"
+      "Kill switch: KS#1-4 live. EV calculator. Historical analog.\n"
+      "Actions: ARM THESIS (saves to DB) / KILL THESIS (record KS fired)."),
+     "Divergence scan + thesis + kill switches", "#E83A3A"),
+    ("/rr R&R + GREENSPAN-GUIDOTTI","GET /rr",
+     ("Reinhart-Rogoff sovereign risk + IMF reserve adequacy framework.\n"
+      "Greenspan-Guidotti ratio live: cadev / 1yr short-term debt.\n"
+      "$146.8B / ~$46B = 3.2x — above IMF minimum tapi DNDF encumbered.\n"
+      "7 R&R signals: DSR, import months, debt/GDP, fiscal deficit path,\n"
+      "foreign ownership SBN, ARA metric, reserve velocity.\n"
+      "IMF sufficiency color bands (green/yellow/red per threshold)."),
+     "G-G ratio + 7 R&R signals + ARA", "#F39C12"),
+    ("/ownership MSCI","GET /ownership",
+     ("MSCI reform condition tracker — updated dari env vars.\n"
+      "5 Fernandez condition chips: semua PENDING per Dec 3 2026.\n"
+      "P(reversal) formula live: base 12.5% (consultProgress 25%).\n"
+      "Nov 30 rebalancing tracker: BRPT/BRMS dropped, 6 SmCap retained.\n"
+      "SAIR countdown ke Jun 30 2027 decision date.\n"
+      "Pandu mundur impact note: engagement gap 8-10% revised estimate."),
+     "5 conditions + P(rev) + SAIR timer", "#9C27B0"),
+]
+for i,(title,route,desc,tag,col) in enumerate(dashboards):
+    r = i // 2; c = i % 2
+    px = 0.2 + c * 6.6; py = 0.98 + r * 2.98
+    box(s, px, py, 6.4, 2.85, C_PNL, RGBColor(*bytes.fromhex(col.lstrip("#"))))
+    box(s, px, py, 6.4, 0.32, RGBColor(*bytes.fromhex(col.lstrip("#"))))
+    txt(s, title, px+0.1, py+0.04, 5.0, 0.24, sz=9.5, bold=True, color=C_BG)
+    txt(s, route, px+5.2, py+0.04, 1.1, 0.24, sz=8, color=C_BG, align=PP_ALIGN.RIGHT)
+    txt(s, desc, px+0.1, py+0.40, 6.1, 2.1, sz=7.8, color=C_GRY)
+    box(s, px, py+2.52, 6.4, 0.3, RGBColor(*bytes.fromhex(col.lstrip("#")))._bytes if False else C_BG,
+        RGBColor(*bytes.fromhex(col.lstrip("#"))))
+    txt(s, tag, px+0.1, py+2.55, 6.1, 0.22, sz=7.5, bold=True,
+        color=RGBColor(*bytes.fromhex(col.lstrip("#"))))
+notes(s, """DASHBOARD PER-PAGE
+/ Main: Real-time SCD view. 13 panels from macro_scores table. POST /api/run-scd triggers fresh scan.
+/bs Big Short: Core thesis tracking. POST /api/thesis/arm computes + saves. GET /api/thesis/all = archive.
+  Transmission chain: 7 nodes (M2 Sovereign -> M3 FX -> M5 Flow -> M8 Banking -> M10 Fiscal -> M11 Dom -> M12 Polrisk).
+/rr: Greenspan-Guidotti 3.2x adequate. ARA metric. R&R thresholds from Reinhart-Rogoff (2010).
+/ownership: Env-driven chips. MSCI_REFORM_OJK_BOARD etc env vars. P(reversal) = auto-formula unless MSCI_REVERSAL_PROBABILITY_OVERRIDE set.""")
+
+# ── 11: FOMC ─────────────────────────────────────────────────────────────────
 s = new_slide(prs)
 hdr(s, "FOMC Analysis — December 9, 2026", "Fed Chair: Kevin Warsh | PCE 3.4% | Jobs +165k")
-ftr(s); num(s, 8, TOTAL)
+ftr(s); num(s, 11, TOTAL)
 
 fig_f = chart_fomc(); buf_f = fig2buf(fig_f); plt.close(fig_f)
 s.shapes.add_picture(buf_f, Inches(0.2), Inches(0.93), Inches(7.2), Inches(3.8))
@@ -714,7 +952,7 @@ If spread falls to <100bps, foreign SRBI rolloff accelerates. ~$8.4B USD outflow
 s = new_slide(prs)
 hdr(s, "Bank Indonesia RDG — 2026 Cycle & Q1 2027",
     "Gov. Destry Damayanti | +125bps cumulative | BI Rate 6.00%")
-ftr(s); num(s, 9, TOTAL)
+ftr(s); num(s, 12, TOTAL)
 
 fig_bi = chart_bi_rate(); buf_bi = fig2buf(fig_bi); plt.close(fig_bi)
 s.shapes.add_picture(buf_bi, Inches(0.2), Inches(0.93), Inches(7.2), Inches(3.8))
@@ -752,7 +990,7 @@ CCR (Cross Currency Repo): bank repo IDR assets → receive USD. Reduces USD sca
 # ── 10: Q1 2027 ──────────────────────────────────────────────────────────────
 s = new_slide(prs)
 hdr(s, "Q1 2027 Outlook — 3 Scenarios", "Mirae Asset + Kuartal Capital + BNP Paribas")
-ftr(s); num(s, 10, TOTAL)
+ftr(s); num(s, 13, TOTAL)
 
 fig_q = chart_scenario(); buf_q = fig2buf(fig_q); plt.close(fig_q)
 s.shapes.add_picture(buf_q, Inches(0.2), Inches(0.93), Inches(7.2), Inches(3.4))
@@ -802,7 +1040,7 @@ Key convergence: Fitch review (March) + FOMC hike (March) + BI response (March R
 s = new_slide(prs)
 hdr(s, "Thesis #15 — Day 17 TRIGGERED",
     "Armed Sep 22 · Triggered ~Nov 17 · T+90=Feb 14 2027")
-ftr(s); num(s, 11, TOTAL)
+ftr(s); num(s, 14, TOTAL)
 
 fig_th = chart_thesis(); buf_th = fig2buf(fig_th); plt.close(fig_th)
 s.shapes.add_picture(buf_th, Inches(0.2), Inches(0.93), Inches(9.8), Inches(3.1))
@@ -842,7 +1080,7 @@ Kill switches: all 4 inactive. KS#4: CDS 104bps fails s1 threshold (<75bps requi
 s = new_slide(prs)
 hdr(s, "MSCI Standalone Consultation — Timeline & Signals",
     "P(downgrade)=88% | P(reversal)=12% | Decision Jun 30 2027")
-ftr(s); num(s, 12, TOTAL)
+ftr(s); num(s, 15, TOTAL)
 
 # Timeline bar
 box(s, 0.3, 1.1, 12.5, 0.07, C_GRY)
@@ -906,7 +1144,7 @@ P(reversal) 12% auto-formula. Pandu departure biases down to 8-10%.""")
 s = new_slide(prs)
 hdr(s, "Appendix A: Danantara 3-Layer Structure & LK",
     "Annual Report 2025 | BPK LKPP kepatuhan | Fitch BBB/Neg")
-ftr(s); num(s, 13, TOTAL)
+ftr(s); num(s, 16, TOTAL)
 
 layers = [
     ("LAYER 1 — BPI DANANTARA","Badan (bukan PT) · Didirikan 24 Feb 2025 · Pemilik 100% DAM+DIM\nMenerima dividen: Rp79.99T dari DAM · Pengarah strategis","#1565C0",0),
@@ -946,7 +1184,7 @@ Annual Report PDF: https://d19ypesdspgr78.cloudfront.net/1020/Laporan-Tahunan-20
 s = new_slide(prs)
 hdr(s, "Appendix A (cont): Danantara Dividen → APBN = Rp0",
     "Suahasil Oct 8 2026: 'tidak ada dividen Danantara di APBN 2026 dan 2027'")
-ftr(s); num(s, 14, TOTAL)
+ftr(s); num(s, 17, TOTAL)
 
 fig_wf = chart_waterfall(); buf_wf = fig2buf(fig_wf); plt.close(fig_wf)
 s.shapes.add_picture(buf_wf, Inches(0.2), Inches(0.95), Inches(7.0), Inches(3.5))
@@ -994,7 +1232,7 @@ Jika tidak terealisasi → revenue shortfall risk tambahan.""")
 s = new_slide(prs)
 hdr(s, "Appendix B: Game Theory dalam Dexter",
     "Mengapa fundamental 'tidak terlalu buruk' bisa tetap memicu krisis")
-ftr(s); num(s, 15, TOTAL)
+ftr(s); num(s, 18, TOTAL)
 
 fig_gt = chart_gt_simple(); buf_gt = fig2buf(fig_gt); plt.close(fig_gt)
 s.shapes.add_picture(buf_gt, Inches(0.1), Inches(0.93), Inches(13.1), Inches(5.1))
@@ -1018,7 +1256,7 @@ untuk mendeteksi kapan sistem keuangan Indonesia bisa tiba-tiba tidak stabil mes
 s = new_slide(prs)
 hdr(s, "Appendix C: Q1 2027 Scenario Detail",
     "Mirae Asset Macro Outlook 2027 | Kuartal Capital | BNP Paribas")
-ftr(s); num(s, 16, TOTAL)
+ftr(s); num(s, 19, TOTAL)
 
 sc = [
     ("RELIEF (~15%)",
@@ -1079,7 +1317,7 @@ txt(s, '"He didn\'t ask if something was possible. He just built it."  — SOUL.
     0.5, 4.4, 12.3, 0.4, sz=12, align=PP_ALIGN.CENTER, color=RGBColor(0xFF,0xDD,0xAA))
 txt(s, "github.com/uradn/dex_indonesia",
     0.5, 6.85, 12.3, 0.35, sz=11, align=PP_ALIGN.CENTER, color=RGBColor(0xFF,0xAA,0xAA))
-num(s, 17, TOTAL)
+num(s, 20, TOTAL)
 notes(s, """BACK COVER
 Contact: victor@sadasa.id | github.com/uradn/dex_indonesia
 Quote from SOUL.md — the persona document that defines what Dexter is.
