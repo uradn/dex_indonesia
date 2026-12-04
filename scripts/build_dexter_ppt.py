@@ -183,7 +183,7 @@ def chart_scenario():
     ax.text(18520, 7.65, "Dec 3\n2026", color="white", fontsize=7.5)
     ax.set_xlabel("USD/IDR (end-2027)", color="white", fontsize=9)
     ax.set_ylabel("SBN 10Y %", color="white", fontsize=9)
-    ax.set_xlim(17000,22000); ax.set_ylim(7.3,10.8)
+    ax.set_xlim(17000,23000); ax.set_ylim(7.3,10.8)
     ax.tick_params(colors="white", labelsize=8)
     for sp in ["top","right"]: ax.spines[sp].set_visible(False)
     for sp in ["bottom","left"]: ax.spines[sp].set_color("#555")
@@ -309,11 +309,11 @@ def chart_methodology():
         ax.add_patch(plt.Rectangle((7.2,y-0.17),2.8,0.33, facecolor=PNL_HEX, edgecolor=c,lw=0.8))
         ax.text(8.6,y,o,color="white",fontsize=7,ha="center",va="center")
 
-    # Backtest feedback
-    ax.annotate("",xy=(5.9,0.8),xytext=(8.6,0.8),
+    # Backtest feedback (moved below last output box at y≈0.63)
+    ax.annotate("",xy=(5.9,0.42),xytext=(8.6,0.42),
                 arrowprops=dict(arrowstyle="->",color="#2ECC71",lw=1.5,
                                 connectionstyle="arc3,rad=0"))
-    ax.text(7.2,0.52,"Walk-forward backtest: 100% hit rate\n6/6 Indonesian crises (2013–2023), 173d avg lead",
+    ax.text(7.2,0.10,"Walk-forward backtest: 100% hit rate\n6/6 Indonesian crises (2013–2023), 173d avg lead",
             color="#2ECC71",fontsize=7,ha="center")
     fig.tight_layout(pad=0.2); return fig
 
@@ -387,8 +387,8 @@ def chart_gt_simple():
         ax.text(0.03, 0.56, c["explain"], transform=ax.transAxes,
                 fontsize=7.8, color="white", va="top", ha="left", linespacing=1.4)
         ax.text(0.03, 0.08, c["signal"], transform=ax.transAxes,
-                fontsize=7.5, color=c["color"], va="bottom", ha="left",
-                fontweight="bold",
+                fontsize=6.5, color=c["color"], va="bottom", ha="left",
+                fontweight="bold", clip_on=False,
                 bbox=dict(facecolor=c["color"]+"22", edgecolor=c["color"],
                            boxstyle="round,pad=0.3", lw=0.8))
 
@@ -1175,10 +1175,10 @@ timeline = [
 ]
 for i,(m,e1,e2) in enumerate(timeline):
     y = 1.32 + i*1.07
-    box(s, 7.6, y, 0.52, 0.9, C_RED)
-    txt(s, m, 7.65, y+0.2, 0.42, 0.42, sz=11, bold=True, align=PP_ALIGN.CENTER)
-    txt(s, f"◆ {e1}", 8.18, y+0.04, 4.9, 0.38, sz=8, color=C_WHT)
-    txt(s, f"◇ {e2}", 8.18, y+0.47, 4.9, 0.37, sz=8, color=C_GRY)
+    box(s, 7.6, y, 0.65, 0.9, C_RED)
+    txt(s, m, 7.62, y+0.22, 0.60, 0.44, sz=11, bold=True, align=PP_ALIGN.CENTER, wrap=False)
+    txt(s, f"◆ {e1}", 8.3, y+0.04, 4.8, 0.38, sz=8, color=C_WHT)
+    txt(s, f"◇ {e2}", 8.3, y+0.47, 4.8, 0.37, sz=8, color=C_GRY)
 
 # Scenario summary table
 box(s, 0.2, 4.44, 7.2, 2.5, C_PNL, C_GRY)
@@ -1263,7 +1263,7 @@ for idx,(label,event,pct) in enumerate(milestones):
     x = 0.3 + pct*12.5
     col = C_GRN if pct<=0.30 else (C_GOLD if pct<=0.65 else C_RED)
     box(s, x-0.07, 1.06, 0.14, 0.17, col)
-    y_lbl = 0.3 if idx%2==0 else 1.3
+    y_lbl = 0.90 if idx%2==0 else 1.30
     txt(s, label+"\n"+event, x-0.5, y_lbl, 1.0, 0.72, sz=7, color=col, align=PP_ALIGN.CENTER)
 
 # Left: 5 conditions
@@ -1371,8 +1371,9 @@ div = [
 ]
 for i,(k,v,c) in enumerate(div):
     y = 1.35 + i*0.62
-    txt(s, f"• {k}:", 7.52, y, 2.2, 0.5, sz=8.5, bold=True, color=C_GRY)
-    txt(s, v, 9.55, y, 3.4, 0.5, sz=8.5, color=c)
+    txt(s, f"• {k}:", 7.52, y, 2.0, 0.5, sz=8.5, bold=True, color=C_GRY, wrap=False)
+    box(s, 9.5, y-0.03, 3.6, 0.46, C_PNL)
+    txt(s, v, 9.55, y, 3.5, 0.44, sz=8.5, color=c, wrap=False)
 
 box(s, 0.2, 4.55, 7.0, 0.3, C_RED)
 txt(s, "LK 2025 KEY NUMBERS", 0.32, 4.59, 6.8, 0.22, sz=9.5, bold=True)
