@@ -46,7 +46,17 @@ Sumber: [BPK.go.id, 25 Nov 2026](https://www.bpk.go.id/berita-utama/bpk-gelar-ex
 
 **Catatan periode:** LK audited mencakup **April–Desember 2025 (9 bulan)**, bukan full year. Danantara berdiri 24 Februari 2025; Rosan: *"Danantara dibentuk Februari, sehingga laporan keuangan ini adalah laporan keuangan sembilan bulan."* Angka 12 bulan yang dikutip media = **annualized/pro forma**, bukan LK audited langsung.
 
-**LK sebagai PDF publik:** **TIDAK diterbitkan.** danantaraindonesia.co.id/investor-relations hanya memuat "Danantara Indonesia Diaries" newsletters — tidak ada annual report PDF atau link unduh LK. LHP BPK tidak dipublikasikan (diserahkan langsung ke Danantara). Publik hanya mendapat angka summary dari press conference dan media.
+**Laporan Tahunan 2025 (Annual Report) — PUBLIK:**
+Danantara menerbitkan **Laporan Tahunan 2025** yang dapat diakses publik:
+- URL website: [danantaraindonesia.co.id/corporate-governance/annual-report](https://www.danantaraindonesia.co.id/corporate-governance/annual-report)
+- PDF langsung: [d19ypesdspgr78.cloudfront.net/1020/Laporan-Tahunan-2025-Danantara-Indonesia.pdf](https://d19ypesdspgr78.cloudfront.net/1020/Laporan-Tahunan-2025-Danantara-Indonesia.pdf)
+- Isi: 7 bab — profil lembaga, analisis ekonomi, tata kelola, transformasi BUMN (DAM), investasi strategis (DIM), SDM, dampak untuk Indonesia
+- Laporan Tahunan memuat **ikhtisar keuangan** (neraca ringkas, laba-rugi ringkas) berbasis LK audited BPK
+
+**Namun — Full LK tidak terpisah:**
+Full Laporan Keuangan Konsolidasian dengan **Catatan Atas Laporan Keuangan (CALK)** tidak dipublikasikan sebagai dokumen terpisah. LHP BPK (Laporan Hasil Pemeriksaan) juga tidak dipublikasikan — hanya siaran pers/opini. Ini berbeda dengan standar SWF kelas dunia (Temasek, PIF) yang menerbitkan full LK + CALK sebagai dokumen terpisah. Kontan (4 Des 2026) menguji ini terhadap Santiago Principles dan menemukan gap transparansi.
+
+**Koreksi dari versi sebelumnya:** Pernyataan "tidak ada annual report PDF" tidak tepat — Annual Report 2025 ADA dan publik sejak 25 Nov 2026. Yang tidak ada adalah full LK standalone + CALK terpisah.
 
 ### 1.3 Dimensi Hukum: Gugatan Transparansi ke MK (407/PUU-XXIV/2026)
 
@@ -348,6 +358,41 @@ Pemecatan Purbaya sebagai Menkeu (14 Sep 2026, Keppres 97/P/2026) + penunjukan S
 5. **PKS Komisi XI desak:** Habib Idrus Salim Aljufri (25 Nov 2026) minta LK beserta CALK dan opini audit tersedia di situs resmi Danantara + minta kalender publikasi tahunan ditetapkan. ([Fraksi PKS, 25 Nov 2026](https://fraksi.pks.id/2026/11/25/kelola-aset-us1-triliun-habib-idrus-desak-danantara-segera-publikasikan-laporan-keuangan/))
 
 Watch: (1) Putusan MK 407/PUU-XXIV/2026 — jika dikabulkan, Danantara wajib publikasi LK audited max 6 bulan setelah tahun buku berakhir; (2) DPR revisi APBN 2027 memasukkan kembali setoran Danantara; (3) 9 catatan DPR ke RKAT DIM 2027 — apakah Danantara menjawab secara tertulis dan apakah hurdle rate serta investment policy document dipublikasikan (tuntutan Marwan Jafar PKB).
+
+### M6 Update (Des 2026): DIM Policy-Action Gap + BPK LKPP Irregularity
+
+**Dua temuan baru memperkuat M6 Narrative Divergence:**
+
+**1. DIM 86,7% Offshore — Paradox Market Stabilizer**
+
+| Klaim | Realisasi | Gap |
+|---|---|---|
+| "Danantara beli IHSG di saat koreksi" (Rosan, multiple press conf) | DIM IDX allocation = **9,1%** dari Rp60,6T | 86,7% offshore |
+| "Danantara market stabilizer" | IHSG -39,36% YTD per Nov 2026 | DIM tidak efektif stabilisasi |
+| "Pro-Indonesia, berinvestasi dalam negeri" | 39,6% di US, 13,3% Indonesia, 7,6% Jepang | Capital mengalir ke luar |
+
+Bhima Yudhistira (CELIOS, 26 Nov 2026): *"Terus dia suruh kita buy Indonesia. Suruh investor ritel buy Indonesia. Ini saya kira benar-benar enggak fair."*
+Sumber: [Katadata, 27 Nov 2026](https://katadata.co.id/finansial/bursa/6b08c965a7efe/menimbang-pilihan-investasi-danantara-di-tengah-gejolak-ekonomi-ri-dan-dunia) | [CNBC Indonesia, 2 Des 2026](https://www.cnbcindonesia.com/market/20261202151902-17-790529/portofolio-investasi-danantara--dim--era-pandu-sjahrir-86-di-luar-ri)
+
+**2. BPK LKPP 2025 Kepatuhan — Structural Irregularity (hal. 128–132)**
+
+BPK menemukan **dua temuan kepatuhan kritis** dalam LHP SPI dan Kepatuhan LKPP Tahun 2025:
+
+**(a) BUMN menjadi "cucu" bukan "anak" BPI Danantara:**
+Berdasarkan PP Nomor 15 Tahun 2025, BUMN saham Seri B-nya dialihkan ke PT BKI → PT DAM. Namun UU 16/2025 Pasal 2 ayat (3) mengharuskan BPI Danantara **langsung** memegang 99% saham BUMN. Realita: BUMN adalah "cucu" (lewat DAM), bukan "anak" langsung BPI Danantara.
+
+Kutipan verbatim BPK LHP:
+> *"Hal ini menyebabkan dalam LK BPI Danantara 52 BUMN tersebut menjadi 'cucu' perusahaan (melalui PT DAM (Persero)). Padahal, sesuai UU Nomor 16 Tahun 2025 seharusnya BUMN tersebut berstatus sebagai 'anak' perusahaan langsung."*
+
+**(b) Pengalihan saham via perjanjian, bukan PP:**
+Pengalihan 1% saham Seri A Dwiwarna PT DIM dari BP BUMN ke BPI Danantara dilakukan via **Perjanjian** (22 Des 2025), bukan via **Peraturan Pemerintah** sebagaimana diamanatkan UU 16/2025 Pasal 4A ayat (2). Hal sama terjadi untuk PT DAM (5 Jan 2026).
+
+Sumber: [BPK LHP SPI dan Kepatuhan LKPP 2025](https://www.bpk.go.id/assets/files/lkpp/2025/lkpp_2025_1784077397.pdf) hal. 128–132
+
+**Tambahan — BUMN listed BEI tidak bisa di-100% oleh BPI:**
+UU 16/2025 mensyaratkan BPI Danantara pegang 99% saham BUMN — tapi BUMN listed (BBRI, BMRI, TLKM, dll.) dimiliki publik. BPK: *"kepemilikan 99% saham pada BUMN yang terdaftar di BEI menjadi sulit dilaksanakan."* Structural conflict antara UU dan realita pasar modal.
+
+**M6 net effect (revisi Des 2026):** DIM offshore 86,7% + BPK LKPP irregularity + Annual Report ada tapi full CALK tidak = opacity gap tetap tinggi. M6 divergence score bias **NAIK** (bukan turun moderat seperti perkiraan Nov 25).
 
 ### SCD: Single-Point-of-Failure Risk
 
