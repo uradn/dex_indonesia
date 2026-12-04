@@ -497,10 +497,7 @@ def chart_dexter_lab():
     for y in [i*0.5 for i in range(10)]:
         ax.axhline(y, color="#0D2850", lw=0.4, alpha=0.5)
 
-    # Draw Dexter character (left column)
-    _draw_dexter_char(ax, cx=1.9, cy=2.85, sc=0.88)
-
-    # Lab background panel behind character
+    # Lab background panel (character replaced by real image on slide)
     ax.add_patch(mpatches.FancyBboxPatch(
         (0.05, 0.55), 3.6, 4.1,
         facecolor="#070F22", edgecolor="#F5C518", lw=1.5,
@@ -1484,6 +1481,15 @@ ftr(s); num(s, 20, TOTAL)
 
 fig_dl = chart_dexter_lab(); buf_dl = fig2buf(fig_dl); plt.close(fig_dl)
 s.shapes.add_picture(buf_dl, Inches(0.1), Inches(0.92), Inches(13.1), Inches(5.05))
+
+# Real Dexter & Dee Dee image (Wikipedia/CN) — replaces matplotlib character
+img_dd = "docs/screenshots/dexter_dee_dee_nobg.png"
+if os.path.exists(img_dd):
+    s.shapes.add_picture(img_dd, Inches(0.22), Inches(2.0), Inches(3.5), Inches(2.63))
+# Speech bubble above characters
+box(s, 1.4, 1.35, 1.9, 0.50, C_WHT, C_GOLD)
+txt(s, '"Omelette du fromage!"', 1.46, 1.37, 1.78, 0.44, sz=8.5, bold=True,
+    color=C_BG, align=PP_ALIGN.CENTER)
 
 txt(s, "Referensi: en.wikipedia.org/wiki/Dexter%27s_Laboratory  |  SOUL.md baris 1-12",
     0.3, 6.08, 12.7, 0.3, sz=7.5, color=C_GRY)
