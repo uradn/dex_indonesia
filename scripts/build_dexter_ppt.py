@@ -399,77 +399,171 @@ def chart_gt_simple():
     fig.tight_layout(pad=0.5)
     return fig
 
+def _draw_dexter_char(ax, cx, cy, sc=1.0):
+    """Draw stylized Dexter character (CN 1996) with matplotlib patches."""
+    # Lab coat body
+    ax.add_patch(mpatches.FancyBboxPatch(
+        (cx-0.52*sc, cy-2.0*sc), 1.04*sc, 1.6*sc,
+        facecolor="white", edgecolor="#BBBBBB", lw=1.5, zorder=4,
+        boxstyle="round,pad=0.06"))
+    # Coat lapels
+    ax.add_patch(mpatches.FancyBboxPatch(
+        (cx-0.14*sc, cy-1.0*sc), 0.28*sc, 0.45*sc,
+        facecolor="#1A1A66", edgecolor="#111144", lw=1.0, zorder=5))
+    # Purple gloves (arms out at sides)
+    for gx in [-0.72*sc, 0.72*sc]:
+        ax.add_patch(mpatches.FancyBboxPatch(
+            (cx+gx-0.15*sc, cy-1.55*sc), 0.30*sc, 0.65*sc,
+            facecolor="#7B1FA2", edgecolor="#5A0070", lw=1.2,
+            boxstyle="round,pad=0.05", zorder=5))
+    # Neck
+    ax.add_patch(plt.Rectangle(
+        (cx-0.12*sc, cy-0.42*sc), 0.24*sc, 0.46*sc,
+        facecolor="#FFD5A8", edgecolor="#C8A07A", lw=1.0, zorder=5))
+    # Head
+    ax.add_patch(plt.Circle(
+        (cx, cy), 0.65*sc,
+        facecolor="#FFD5A8", edgecolor="#C8A07A", lw=2.0, zorder=6))
+    # Chubby cheeks
+    for chx in [-0.42*sc, 0.42*sc]:
+        ax.add_patch(plt.Circle(
+            (cx+chx, cy-0.08*sc), 0.20*sc,
+            facecolor="#FFB0A0", alpha=0.35, zorder=7))
+    # Red hair (flat on top, CN style)
+    ax.add_patch(mpatches.FancyBboxPatch(
+        (cx-0.63*sc, cy+0.08*sc), 1.26*sc, 0.68*sc,
+        facecolor="#CC1111", edgecolor="#991100", lw=1.5,
+        boxstyle="round,pad=0.07", zorder=8))
+    # Glasses (round, thick frames)
+    for gx in [-0.24*sc, 0.24*sc]:
+        ax.add_patch(plt.Circle(
+            (cx+gx, cy+0.06*sc), 0.21*sc,
+            facecolor="#D6EFFF", edgecolor="#222222", lw=3.0, alpha=0.90, zorder=9))
+        # Pupil
+        ax.add_patch(plt.Circle(
+            (cx+gx, cy+0.06*sc), 0.08*sc,
+            facecolor="#111111", zorder=10))
+        # Glare
+        ax.add_patch(plt.Circle(
+            (cx+gx+0.07*sc, cy+0.14*sc), 0.03*sc,
+            facecolor="white", zorder=11))
+    # Glasses bridge
+    ax.plot([cx-0.03*sc, cx+0.03*sc], [cy+0.06*sc, cy+0.06*sc],
+            color="#222222", lw=3.0, zorder=12)
+    # Glasses side arms
+    for gx, dir_ in [(-0.45*sc, -1), (0.45*sc, 1)]:
+        ax.plot([cx+gx, cx+gx+dir_*0.22*sc], [cy+0.06*sc, cy+0.14*sc],
+                color="#222222", lw=2.0, zorder=12)
+    # Determined straight mouth
+    ax.plot([cx-0.17*sc, cx+0.17*sc], [cy-0.26*sc, cy-0.26*sc],
+            color="#333333", lw=2.5, zorder=12)
+    # Eyebrows (furrowed = serious/focused)
+    for bx, ang in [(-0.24*sc, 5), (0.24*sc, -5)]:
+        import math
+        dx = 0.17*sc * math.cos(math.radians(ang))
+        dy = 0.17*sc * math.sin(math.radians(ang))
+        ax.plot([cx+bx-dx, cx+bx+dx], [cy+0.33*sc-dy, cy+0.33*sc+dy],
+                color="#882200", lw=3.0, zorder=12)
+    # Speech bubble
+    bx0, by0, bw, bh = cx+0.72*sc, cy+0.3*sc, 1.55*sc, 0.72*sc
+    ax.add_patch(mpatches.FancyBboxPatch(
+        (bx0, by0), bw, bh,
+        facecolor="white", edgecolor="#F5C518", lw=2.5,
+        boxstyle="round,pad=0.08", zorder=9))
+    # Bubble tail (triangle pointing left toward mouth)
+    tail = plt.Polygon(
+        [[cx+0.65*sc, cy+0.52*sc],
+         [bx0, by0+0.1*sc],
+         [bx0, by0+0.3*sc]],
+        facecolor="white", edgecolor="#F5C518", lw=2.5, zorder=8)
+    ax.add_patch(tail)
+    ax.text(bx0+bw/2, by0+bh/2,
+            '"Omelette\ndu fromage!"',
+            ha="center", va="center", fontsize=7.5, color="#333333",
+            fontweight="bold", style="italic", zorder=10)
+    # Name tag below
+    ax.text(cx, cy-2.1*sc, "Dexter  (CN, 1996)",
+            ha="center", va="top", fontsize=8, color="#F5C518", fontweight="bold")
+
 def chart_dexter_lab():
-    """Blueprint-style parallel: cartoon Dexter's Lab vs Dexter Intel system."""
+    """Dexter character illustration + blueprint parallel table."""
     fig, ax = plt.subplots(figsize=(12.5, 4.8), facecolor="#05112A")
     ax.set_facecolor("#05112A"); ax.axis("off")
     ax.set_xlim(0, 12.5); ax.set_ylim(0, 4.8)
 
-    # Blueprint grid lines
+    # Blueprint grid
     for x in [i*0.5 for i in range(26)]:
-        ax.axvline(x, color="#0D2850", lw=0.4, alpha=0.7)
+        ax.axvline(x, color="#0D2850", lw=0.4, alpha=0.5)
     for y in [i*0.5 for i in range(10)]:
-        ax.axhline(y, color="#0D2850", lw=0.4, alpha=0.7)
+        ax.axhline(y, color="#0D2850", lw=0.4, alpha=0.5)
 
-    # Column headers
-    ax.add_patch(plt.Rectangle((0.0, 3.85), 5.8, 0.55, facecolor="#17284A", zorder=3))
-    ax.text(2.9, 4.12, "DEXTER'S LABORATORY  (Cartoon Network, 1996)",
-            ha="center", va="center", color="#F5C518", fontsize=9, fontweight="bold")
-    ax.add_patch(plt.Rectangle((6.7, 3.85), 5.8, 0.55, facecolor="#17284A", zorder=3))
-    ax.text(9.6, 4.12, "DEXTER INTEL  (Sadasa Research, 2026)",
+    # Draw Dexter character (left column)
+    _draw_dexter_char(ax, cx=1.9, cy=2.85, sc=0.88)
+
+    # Lab background panel behind character
+    ax.add_patch(mpatches.FancyBboxPatch(
+        (0.05, 0.55), 3.6, 4.1,
+        facecolor="#070F22", edgecolor="#F5C518", lw=1.5,
+        boxstyle="round,pad=0.08", zorder=1))
+    ax.text(1.85, 4.55, "Dexter's Laboratory  (CN, 1996)",
+            ha="center", va="center", color="#F5C518", fontsize=8.5, fontweight="bold",
+            zorder=12)
+
+    # Divider arrow
+    ax.annotate("", xy=(4.3, 2.7), xytext=(3.75, 2.7),
+                arrowprops=dict(arrowstyle="-|>", color="#F5C518", lw=2.5), zorder=12)
+    ax.text(4.0, 3.0, "INSPIRES", ha="center", va="center",
+            color="#F5C518", fontsize=7.5, fontweight="bold", zorder=12)
+
+    # Right column header
+    ax.add_patch(mpatches.FancyBboxPatch(
+        (4.4, 4.25), 7.9, 0.45,
+        facecolor="#0D3D1A", edgecolor="#2ECC71", lw=1.5,
+        boxstyle="round,pad=0.06", zorder=3))
+    ax.text(8.35, 4.5, "DEXTER INTEL  (Sadasa Research, 2026)",
             ha="center", va="center", color="#2ECC71", fontsize=9, fontweight="bold")
 
-    # Arrow in middle
-    ax.text(6.25, 4.12, "=", ha="center", va="center",
-            color="#F5C518", fontsize=22, fontweight="bold")
-
-    # Parallel pairs: (cartoon element, real element, left_col, right_col, row_color)
+    # Parallel pairs
     pairs = [
-        ("Secret lab hidden BEHIND the bookshelf",
-         "Terminal hidden behind everyday apps — silent, invisible, always running",
-         "#1565C0", "#0D3D1A"),
-        ("Dexter's supercomputer runs all night",
-         "Cron 08:00 WIB — 13 engine modules auto-run, WhatsApp brief on wake",
-         "#6A1565", "#1A3D0D"),
-        ("13 ongoing experiments, each independent",
-         "M1 BoP through M13 ULN — 13 TypeScript engines, weighted, concurrent",
-         "#1565C0", "#0D3D1A"),
-        ("Deedee accidentally kills experiments",
-         "Kill switch KS#1–4 — auto-detects when thesis conditions no longer hold",
-         "#6A1565", "#1A3D0D"),
-        ("Mom & Dad have absolutely no idea",
-         "Silent Crisis Detector — crisis invisible until it isn't. That's the point.",
-         "#1565C0", "#0D3D1A"),
+        ("Secret lab BEHIND the bookshelf",
+         "Terminal — silent, invisible, berjalan terus di background"),
+        ("Supercomputer all night",
+         "Cron 08:00 WIB — 13 engine modules + WhatsApp brief"),
+        ("13 experiments, all independent",
+         "M1 BoP → M13 ULN — TypeScript, weighted, concurrent"),
+        ("Deedee kills experiments",
+         "Kill switch KS#1–4 — auto-invalidasi thesis jika kondisi fail"),
+        ("Mom & Dad have no idea",
+         "Silent Crisis Detector — krisis tidak terlihat dari luar"),
     ]
+    colors_l = ["#1565C0","#6A1565","#1565C0","#6A1565","#1565C0"]
+    colors_r = ["#0D3D1A","#1A0D3D","#0D3D1A","#1A0D3D","#0D3D1A"]
 
-    for i, (cartoon, real, lc, rc) in enumerate(pairs):
-        y = 3.35 - i * 0.65
-        # Left box
-        ax.add_patch(plt.Rectangle((0.1, y-0.23), 5.6, 0.44,
-                                    facecolor=lc, edgecolor="#4A80D0", lw=0.9, zorder=3))
-        ax.text(2.9, y, cartoon, ha="center", va="center",
-                color="white", fontsize=7.8, linespacing=1.2)
+    for i, (cartoon, real) in enumerate(pairs):
+        y = 3.75 - i * 0.70
+        # Left (cartoon)
+        ax.add_patch(mpatches.FancyBboxPatch(
+            (4.4, y-0.26), 3.5, 0.48,
+            facecolor=colors_l[i], edgecolor="#4A80D0", lw=0.8,
+            boxstyle="round,pad=0.04", zorder=3))
+        ax.text(6.15, y, cartoon, ha="center", va="center",
+                color="white", fontsize=7.6)
         # Arrow
-        ax.annotate("", xy=(6.6, y+0.0), xytext=(5.7, y+0.0),
-                    arrowprops=dict(arrowstyle="->", color="#F5C518", lw=2.0))
-        # Right box
-        ax.add_patch(plt.Rectangle((6.6, y-0.23), 5.8, 0.44,
-                                    facecolor=rc, edgecolor="#4AD080", lw=0.9, zorder=3))
-        ax.text(9.5, y, real, ha="center", va="center",
-                color="white", fontsize=7.8, linespacing=1.2)
+        ax.annotate("", xy=(9.0, y), xytext=(7.9, y),
+                    arrowprops=dict(arrowstyle="->", color="#F5C518", lw=1.8))
+        # Right (real)
+        ax.add_patch(mpatches.FancyBboxPatch(
+            (9.0, y-0.26), 3.3, 0.48,
+            facecolor=colors_r[i], edgecolor="#4AD080", lw=0.8,
+            boxstyle="round,pad=0.04", zorder=3))
+        ax.text(10.65, y, real, ha="center", va="center",
+                color="white", fontsize=7.6)
 
-    # Bottom quote bar
-    ax.add_patch(plt.Rectangle((0.0, 0.0), 12.5, 0.5, facecolor="#E83A3A", zorder=3))
-    ax.text(6.25, 0.25,
-            '"He didn\'t ask if something was possible. He just built it."  — SOUL.md, Persona III: The Sovereign Sentinel',
+    # Bottom quote
+    ax.add_patch(plt.Rectangle((0, 0), 12.5, 0.52, facecolor="#E83A3A", zorder=5))
+    ax.text(6.25, 0.26,
+            '"He didn\'t ask if something was possible. He just built it."  — SOUL.md',
             ha="center", va="center", color="white", fontsize=9, fontweight="bold")
-
-    # "TOP SECRET" stamp (fun)
-    ax.text(11.6, 0.9, "SECRET\nLAB", ha="center", va="center",
-            color="#E83A3A", fontsize=13, fontweight="bold", alpha=0.35,
-            rotation=25,
-            bbox=dict(facecolor="none", edgecolor="#E83A3A", lw=2.5,
-                      boxstyle="round,pad=0.4", alpha=0.35))
 
     fig.tight_layout(pad=0.1)
     return fig
