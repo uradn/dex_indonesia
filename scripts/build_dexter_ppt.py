@@ -971,12 +971,86 @@ for i,(code,name,desc,wt) in enumerate(modules):
     txt(s, f"{code}: {name}", x+0.1, y+0.06, 3.5, 0.33, sz=10.5, bold=True, color=C_GOLD)
     txt(s, desc, x+0.1, y+0.42, 3.5, 0.5, sz=7.8, color=C_GRY)
     txt(s, f"wt {wt:.0%}", x+3.3, y+0.06, 0.75, 0.3, sz=8.5, bold=True, color=C_RED, align=PP_ALIGN.RIGHT)
-notes(s, """FRAMEWORK — 13 MODULES
-Weights: FX Defense 0.16 (highest — all crises manifest via FX channel first).
-Schelling amplifier: 5+ RED modules → convex escalation, cap 1.70×.
-Impossible Trinity: M3>45 + M10>65 + M5>60 simultaneously → flag fires.
-SSS 3-phase: stable → silent_crisis → active_transmission.
-Thesis #15 (and #14) confirmed active_transmission phase.""")
+notes(s, """FRAMEWORK — 13 MODULES (penjelasan awam)
+
+M1 — BoP (Balance of Payments) [wt 7%]
+  Neraca pembayaran: apakah Indonesia terima lebih banyak dolar dari luar daripada yang keluar?
+  Kalau defisit terus-terusan + capital outflow = tekanan cadangan devisa dan nilai tukar.
+  Bayangkan rekening tabungan negara yang terus dikuras dari dua sisi sekaligus.
+
+M2 — Sovereign Risk [wt 10%]
+  Seberapa mahal biaya Indonesia 'meminjam kepercayaan' dari pasar global?
+  CDS 5Y = asuransi gagal bayar utang Indonesia. Makin mahal CDS = makin besar ketakutan pasar.
+  SBN-UST spread = selisih bunga obligasi Indonesia vs AS. Kalau melebar = investor minta kompensasi risiko lebih besar.
+
+M3 — FX Defense [wt 16% — BOBOT TERBESAR]
+  Seberapa kuat BI bisa mempertahankan nilai rupiah?
+  Cadangan devisa $146.8B terdengar besar, tapi sebagian 'terkunci' di instrumen DNDF.
+  SRBI = senjata BI menarik dolar masuk. Kalau lelang SRBI sepi → pasar tidak tertarik.
+  Morris-Shin ATTACK ZONE: jika cukup spekulan percaya BI akan menyerah → menyerang jadi rasional → krisis self-fulfilling.
+
+M4 — Commodity [wt 8%]
+  Indonesia = eksportir batu bara, CPO, nikel; importir minyak mentah.
+  Brent naik → biaya impor naik → subsidi BBM bengkak → APBN tertekan.
+  Hormuz traffic: jika Selat Hormuz terganggu → minyak langka global → shock ganda (harga naik + suplai turun).
+
+M5 — Foreign Flow [wt 9%]
+  Uang asing masuk atau keluar dari pasar saham (IDX) dan obligasi (SBN) Indonesia?
+  MSCI classification: jika Indonesia di-downgrade ke Standalone → dana index tracker wajib jual otomatis (passive outflow $3-8B).
+  IDX net sell Rp101T YTD = asing sudah cabut dari saham.
+
+M6 — Narrative Divergence [wt 7%]
+  Gap antara apa yang dikatakan pemerintah/BI vs apa yang benar-benar terjadi.
+  Contoh: APBN diasumsikan kurs Rp16.500, realita Rp18.410 → narasi vs fakta diverge.
+  Bayesian credibility: jika BI 5× bilang "stabil" tapi tidak terbukti → pasar diskon janji berikutnya.
+  DIM 86.7% offshore sambil klaim "market stabilizer" = policy-action gap terukur.
+
+M7 — ASEAN RV (Relative Value) [wt 4%]
+  Bagaimana IDR dibanding mata uang ASEAN tetangga (MYR, THB, PHP)?
+  Jika IDR jauh lebih lemah dari peers tanpa alasan global → ada risiko idiosinkratik Indonesia.
+  Seperti satu murid nilai jelek padahal ujian sama → masalahnya di murid itu, bukan ujiannya.
+
+M8 — Banking [wt 9%]
+  Kesehatan sistem perbankan Indonesia.
+  NPL = kredit macet. LDR = seberapa agresif bank meminjamkan dana. CAR = bantalan modal jika kredit macet.
+  Diamond-Dybvig: bank solven bisa bangkrut hanya dari koordinasi kepanikan — cukup banyak orang tarik uang.
+  IndONIA spread & AT1 bond price = sinyal awal stress perbankan dari pasar, bukan dari laporan resmi.
+
+M9 — Market Stress [wt 8%]
+  Tekanan di pasar modal Indonesia (IHSG).
+  P/E ratio IHSG vs historis: mahal atau murah? Breadth: berapa banyak saham yang naik vs turun?
+  Stop-loss cascade: ketika banyak investor punya stop-loss di level sama → jual berantai otomatis.
+  A/D ratio (advance/decline) = termometer kesehatan pasar secara keseluruhan.
+
+M10 — Fiscal [wt 9%]
+  Kesehatan APBN Indonesia.
+  Defisit APBN YTD Rp379T = 54.9% dari pagu — masih dalam batas, tapi subsidi energi lari kencang.
+  Calvo debt trap: jika bunga utang (r) > pertumbuhan ekonomi (g) → butuh utang baru untuk bayar bunga lama → lingkaran setan.
+  r-g-pb = 4.49pp SEVERE = Indonesia sudah masuk zona yang perlu surplus primer untuk stabilisasi utang.
+
+M11 — Domestic Pressure [wt 7%]
+  Tekanan di kehidupan sehari-hari masyarakat Indonesia.
+  10 indikator: harga beras, cabai, minyak goreng, telur, daging, BBM, listrik, dll.
+  B50 biodiesel gap: mandatori B50 (50% CPO) bikin biaya solar lebih mahal dari formula APBN.
+  Jika harga pangan tidak terjangkau → gelisah sosial → risiko politik → M12 ikut naik.
+
+M12 — Political Risk [wt 9%]
+  Risiko ketidakstabilan politik yang bisa memperburuk kondisi ekonomi.
+  Prabowo approval 63%: masih mayoritas tapi turun dari 80%+ awal menjabat.
+  PHK 90k+ YTD + demo → sinyal tekanan sosial yang bisa eskalasi ke ketidakstabilan.
+  Pandu mundur dari DIM = sinyal kelembagaan: orang terbaik untuk reform MSCI tidak lagi di posisinya.
+
+M13 — ULN (Utang Luar Negeri) [wt 7%]
+  Beban utang Indonesia ke luar negeri.
+  DSR (Debt Service Ratio) SULNI Tier-1: 13.31% dari ekspor — masih aman di bawah threshold 19.5%.
+  Short-term debt 15.74% dari total ULN = porsi yang harus dibayar dalam <1 tahun = risiko rollover.
+  Greenspan-Guidotti: cadangan devisa harus cukup untuk tutup 1 tahun utang jangka pendek.
+
+BOBOT & AMPLIFIER:
+  FX Defense 16% terbesar — semua krisis Indonesia akhirnya memanifestasi lewat kurs.
+  Schelling amplifier: 5+ RED modul → SCD dikali 1.52× (saat ini) hingga cap 1.70×.
+  Impossible Trinity flag: M3>45 + M10>65 + M5>60 bersamaan → tidak bisa dipertahankan sekaligus.
+  Des 2026: 5 modul RED (M3,M4,M10,M11,M12) → Thesis #15 ACTIVE TRANSMISSION.""")
 
 # ── 8: Current State ─────────────────────────────────────────────────────────
 s = new_slide(prs)
