@@ -885,7 +885,16 @@ notes(s, """RESEARCH FRAMEWORKS
 1. Greenspan-Guidotti: reserve adequacy rule — G-G ratio live di /rr dashboard
 2. Big Short: contrarian validation — /bs divergence scanner + 3-question Burry method
 3. Mundell-Fleming Trinity: impossibility detection — flag fires saat M3+M10+M5 semua tinggi
-4. SSS 3-Phase: transmission model — stable/silent/active detection via SCD level + cross-module count
+4. SSS 3-Phase (Sovereign Stress Sequence) — model transmisi krisis 3-tahap yang dikembangkan Dexter:
+   • SSS = Sovereign Stress Sequence: urutan bagaimana tekanan sovereign menyebar dari "tidak terlihat" ke "krisis aktif"
+   • Phase 1 — STABLE (SCD <35%): fundamental masih menahan. Modul individual bisa merah tapi tidak ada koordinasi.
+   • Phase 2 — SILENT CRISIS (SCD 35–65%): tekanan membangun di bawah permukaan. Headline masih "aman" tapi
+     3–4 modul sudah orange/red. Ini yang Dexter deteksi — fase yang market belum price-in.
+   • Phase 3 — ACTIVE TRANSMISSION (SCD >65%): 5+ modul merah bersamaan → sinyal menyebar lintas pasar
+     (FX → SBN → IHSG → perbankan). "Transmisi" = satu krisis memicu krisis berikutnya.
+   • Transisi dikonfirmasi DUAL GATE: (a) SCD level threshold, (b) cross-module count ≥5/13 — hindari false
+     positive dari satu modul spike yang ekstrem (mis. oil shock tunggal tanpa efek sistemik).
+   • Des 2026: SCD 72% = ACTIVE TRANSMISSION, 5/13 cross-confirmed.
 5. Walk-Forward Backtest: empirical validation — 100% hit rate, no lookahead bias
 6. Bayesian Credibility: announcement track record — M6 engine, 27 historical records DB
 
