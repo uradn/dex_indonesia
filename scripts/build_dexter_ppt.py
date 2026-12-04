@@ -399,6 +399,81 @@ def chart_gt_simple():
     fig.tight_layout(pad=0.5)
     return fig
 
+def chart_dexter_lab():
+    """Blueprint-style parallel: cartoon Dexter's Lab vs Dexter Intel system."""
+    fig, ax = plt.subplots(figsize=(12.5, 4.8), facecolor="#05112A")
+    ax.set_facecolor("#05112A"); ax.axis("off")
+    ax.set_xlim(0, 12.5); ax.set_ylim(0, 4.8)
+
+    # Blueprint grid lines
+    for x in [i*0.5 for i in range(26)]:
+        ax.axvline(x, color="#0D2850", lw=0.4, alpha=0.7)
+    for y in [i*0.5 for i in range(10)]:
+        ax.axhline(y, color="#0D2850", lw=0.4, alpha=0.7)
+
+    # Column headers
+    ax.add_patch(plt.Rectangle((0.0, 3.85), 5.8, 0.55, facecolor="#17284A", zorder=3))
+    ax.text(2.9, 4.12, "DEXTER'S LABORATORY  (Cartoon Network, 1996)",
+            ha="center", va="center", color="#F5C518", fontsize=9, fontweight="bold")
+    ax.add_patch(plt.Rectangle((6.7, 3.85), 5.8, 0.55, facecolor="#17284A", zorder=3))
+    ax.text(9.6, 4.12, "DEXTER INTEL  (Sadasa Research, 2026)",
+            ha="center", va="center", color="#2ECC71", fontsize=9, fontweight="bold")
+
+    # Arrow in middle
+    ax.text(6.25, 4.12, "=", ha="center", va="center",
+            color="#F5C518", fontsize=22, fontweight="bold")
+
+    # Parallel pairs: (cartoon element, real element, left_col, right_col, row_color)
+    pairs = [
+        ("Secret lab hidden BEHIND the bookshelf",
+         "Terminal hidden behind everyday apps — silent, invisible, always running",
+         "#1565C0", "#0D3D1A"),
+        ("Dexter's supercomputer runs all night",
+         "Cron 08:00 WIB — 13 engine modules auto-run, WhatsApp brief on wake",
+         "#6A1565", "#1A3D0D"),
+        ("13 ongoing experiments, each independent",
+         "M1 BoP through M13 ULN — 13 TypeScript engines, weighted, concurrent",
+         "#1565C0", "#0D3D1A"),
+        ("Deedee accidentally kills experiments",
+         "Kill switch KS#1–4 — auto-detects when thesis conditions no longer hold",
+         "#6A1565", "#1A3D0D"),
+        ("Mom & Dad have absolutely no idea",
+         "Silent Crisis Detector — crisis invisible until it isn't. That's the point.",
+         "#1565C0", "#0D3D1A"),
+    ]
+
+    for i, (cartoon, real, lc, rc) in enumerate(pairs):
+        y = 3.35 - i * 0.65
+        # Left box
+        ax.add_patch(plt.Rectangle((0.1, y-0.23), 5.6, 0.44,
+                                    facecolor=lc, edgecolor="#4A80D0", lw=0.9, zorder=3))
+        ax.text(2.9, y, cartoon, ha="center", va="center",
+                color="white", fontsize=7.8, linespacing=1.2)
+        # Arrow
+        ax.annotate("", xy=(6.6, y+0.0), xytext=(5.7, y+0.0),
+                    arrowprops=dict(arrowstyle="->", color="#F5C518", lw=2.0))
+        # Right box
+        ax.add_patch(plt.Rectangle((6.6, y-0.23), 5.8, 0.44,
+                                    facecolor=rc, edgecolor="#4AD080", lw=0.9, zorder=3))
+        ax.text(9.5, y, real, ha="center", va="center",
+                color="white", fontsize=7.8, linespacing=1.2)
+
+    # Bottom quote bar
+    ax.add_patch(plt.Rectangle((0.0, 0.0), 12.5, 0.5, facecolor="#E83A3A", zorder=3))
+    ax.text(6.25, 0.25,
+            '"He didn\'t ask if something was possible. He just built it."  — SOUL.md, Persona III: The Sovereign Sentinel',
+            ha="center", va="center", color="white", fontsize=9, fontweight="bold")
+
+    # "TOP SECRET" stamp (fun)
+    ax.text(11.6, 0.9, "SECRET\nLAB", ha="center", va="center",
+            color="#E83A3A", fontsize=13, fontweight="bold", alpha=0.35,
+            rotation=25,
+            bbox=dict(facecolor="none", edgecolor="#E83A3A", lw=2.5,
+                      boxstyle="round,pad=0.4", alpha=0.35))
+
+    fig.tight_layout(pad=0.1)
+    return fig
+
 def chart_frameworks():
     """6 research frameworks in 2×3 grid for general audience."""
     fig, axes = plt.subplots(2, 3, figsize=(12.5, 4.0), facecolor=BG_HEX)
@@ -520,7 +595,7 @@ def chart_arch():
 prs = Presentation()
 prs.slide_width = Inches(13.33)
 prs.slide_height = Inches(7.5)
-TOTAL = 20
+TOTAL = 21
 
 # ── 1: Cover ─────────────────────────────────────────────────────────────────
 s = new_slide(prs)
@@ -1306,7 +1381,38 @@ SQUEEZE (30%): Requires 3-shock simultaneous hit. Historical: 2018 came close (-
 Key: Fitch review March + FOMC hike March + BI response March = same-week convergence risk.
 SRBI rolloff $8.4B equivalent over 4 months = largest single mechanical USD demand pressure in 2027.""")
 
-# ── 17: Back Cover ────────────────────────────────────────────────────────────
+# ── 20: Dexter's Lab — Inspirasi Nama ───────────────────────────────────────
+s = new_slide(prs)
+hdr(s, "Kenapa 'Dexter'? — Easter Egg di Balik Nama",
+    'Terinspirasi Dexter\'s Laboratory (CN, 1996) | en.wikipedia.org/wiki/Dexter\'s_Laboratory')
+ftr(s); num(s, 20, TOTAL)
+
+fig_dl = chart_dexter_lab(); buf_dl = fig2buf(fig_dl); plt.close(fig_dl)
+s.shapes.add_picture(buf_dl, Inches(0.1), Inches(0.92), Inches(13.1), Inches(5.05))
+
+txt(s, "Referensi: en.wikipedia.org/wiki/Dexter%27s_Laboratory  |  SOUL.md baris 1-12",
+    0.3, 6.08, 12.7, 0.3, sz=7.5, color=C_GRY)
+notes(s, """DEXTER'S LABORATORY — NAME ORIGIN
+Dexter's Laboratory adalah serial kartun Cartoon Network (1996-2003).
+Protagonis: Dexter, seorang bocah jenius yang membangun laboratorium rahasia di balik lemari buku kamarnya.
+Orang tuanya tidak tahu. Kakaknya Deedee selalu masuk dan merusak eksperimen.
+
+SOUL.md (baris 7-9) secara eksplisit menyebut ini:
+  "My namesake is a cartoon kid who built interdimensional portals in a secret laboratory
+   behind his bookshelf. He didn't ask if something was possible. He just built it."
+
+APLIKASI KE DEXTER INTEL:
+- 'Secret lab behind the bookshelf' = sistem yang berjalan di terminal, tidak terlihat
+- '13 experiments' = 13 engine modules TypeScript
+- 'Deedee kills experiments' = kill switch KS#1-4 yang menginvalidasi thesis
+- 'Parents don't know' = Silent Crisis Detector — krisis tidak terlihat dari luar
+- 'Builds impossible things' = Morris-Shin attack zone, Calvo debt trap, Bayesian credibility
+  semuanya diimplementasi sebagai working code, bukan hanya referensi akademis.
+
+Untuk media: "Namanya terinspirasi dari kartun bocah jenius Dexter — karena Dexter Intel
+juga membangun 'laboratorium rahasia' untuk membaca sinyal krisis yang tidak terlihat." """)
+
+# ── 21: Back Cover ────────────────────────────────────────────────────────────
 s = new_slide(prs)
 box(s, 0, 0, 13.33, 7.5, C_RED)
 txt(s, "DEXTER INTEL", 0.5, 1.9, 12.3, 1.0, sz=50, bold=True, align=PP_ALIGN.CENTER)
@@ -1317,7 +1423,7 @@ txt(s, '"He didn\'t ask if something was possible. He just built it."  — SOUL.
     0.5, 4.4, 12.3, 0.4, sz=12, align=PP_ALIGN.CENTER, color=RGBColor(0xFF,0xDD,0xAA))
 txt(s, "github.com/uradn/dex_indonesia",
     0.5, 6.85, 12.3, 0.35, sz=11, align=PP_ALIGN.CENTER, color=RGBColor(0xFF,0xAA,0xAA))
-num(s, 20, TOTAL)
+num(s, 21, TOTAL)
 notes(s, """BACK COVER
 Contact: victor@sadasa.id | github.com/uradn/dex_indonesia
 Quote from SOUL.md — the persona document that defines what Dexter is.
