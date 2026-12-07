@@ -14,6 +14,7 @@ import { fetchHormuzGhostTransit, formatGhostTransit, type GhostTransitData } fr
 import { fetchBiodieselStatus, B50_MANDATE_DATE } from './sources/biodiesel.js';
 import { fetchCoalDmoStatus } from './sources/coal-dmo.js';
 import { fetchChinaPmi, scoreChinaPmi } from './sources/china-pmi.js';
+import { computeOpecStructure, type OpecStructure } from './opec-meeting-calendar.js';
 import type { AlertLevel, IndicatorSnapshot, ModuleScoreCard } from './types.js';
 
 export const COMMODITY_DESCRIPTION = `
@@ -80,6 +81,8 @@ interface CommodityEngineOutput {
   ghostTransit: GhostTransitData | null;
   // China PMI — demand signal for coal/nickel/CPO exports
   chinaPmi: number | null;
+  // OPEC+ strategic actor feed (P3)
+  opec: OpecStructure;
   narrative: string;
 }
 
@@ -177,10 +180,15 @@ export async function runCommodityEngine(): Promise<CommodityEngineOutput> {
 
   const chinaPmiValue = chinaPmiData?.value ?? null;
   const chinaPmiAdj = chinaPmiValue !== null ? scoreChinaPmi(chinaPmiValue) : 0;
-  const finalCushionScore = Math.min(100, Math.max(0, cushionScore + chinaPmiAdj));
+
+  // OPEC+ strategic actor (P3) — sync, brentPrice needed for Saudi floor check
+  const opec = computeOpecStructure(brentPrice);
+
+  const finalCushionScore = Math.min(100, Math.max(0, cushionScore + chinaPmiAdj + opec.scoreAdj));
 
   const compositeAlert = alertFromScore(finalCushionScore);
   const flags: string[] = [];
+  for (const f of opec.flags) flags.push(f);
   if (chinaPmiValue !== null && chinaPmiValue < 49) {
     const pmiDir = chinaPmiValue < 48 ? 'DEMAND DESTRUCTION' : 'CONTRACTION';
     flags.push(
@@ -276,6 +284,7 @@ export async function runCommodityEngine(): Promise<CommodityEngineOutput> {
     eiaInventory,
     ghostTransit,
     chinaPmi: chinaPmiValue,
+    opec,
     narrative,
   };
 }
@@ -367,6 +376,19 @@ function formatOutput(output: CommodityEngineOutput): string {
       `_Sawan thesis (Shell CEO, May 2026): China SPR destocking 700-800k bpd ends Q3 2026 → OECD stocks → 2003 lows Dec 2026 → violent price discovery $150-160/bbl._`,
       `_Indonesia transmission: each $10/bbl above $70 APBN = +$2.45B/yr import bill + IDR depreciation pressure._`,
     ].join('\n') : '',
+    ``,
+    `## OPEC+ Strategic Actor (P3)`,
+    `| Field | Value |`,
+    `|-------|-------|`,
+    `| Last Decision | ${output.opec.lastDecision?.toUpperCase() ?? 'unknown'} (${output.opec.lastDecisionDate ?? 'unknown'}) |`,
+    `| Next Meeting | ~${output.opec.nextMeetingDate ?? 'unknown'} (${output.opec.daysToMeeting !== null ? output.opec.daysToMeeting + 'd' : '?'} away) |`,
+    `| Active Cuts | ${output.opec.activeCutsMbpd !== null ? output.opec.activeCutsMbpd.toFixed(2) + ' Mbpd vs Oct 2022 baseline' : 'unknown'} |`,
+    `| Saudi Breakeven | $${output.opec.saudiBreakevenUsd}/bbl fiscal floor |`,
+    `| Brent vs Breakeven | ${output.opec.brentVsBreakeven !== null ? (output.opec.brentVsBreakeven >= 0 ? '+' : '') + output.opec.brentVsBreakeven.toFixed(1) + ' USD' : 'n/a'} |`,
+    `| Russia Cheat Signal | ${output.opec.russiaCheatSignal ? '⚠️ YES' : 'No'} |`,
+    `| Game State | ${output.opec.gameState.replace(/_/g, ' ').toUpperCase()} |`,
+    `| M4 Score Adj | ${output.opec.scoreAdj >= 0 ? '+' : ''}${output.opec.scoreAdj} |`,
+    ``,
     `_Note: Coal proxy = BTU (Peabody Energy); LNG proxy = Henry Hub. Ferro-alloys proxy = SLX (steel ETF). Rubber proxy = RB=F (COMEX RSS3). Direct Newcastle/JKM prices require Bloomberg._`,
   ]
     .filter((l) => l !== '')
