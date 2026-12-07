@@ -8,6 +8,7 @@ import { join, dirname } from 'node:path';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import YahooFinance from 'yahoo-finance2';
 import { silentCrisisDetector } from '../src/tools/macro/silent-crisis-detector.ts';
+import { computeStrategicContext } from '../src/tools/macro/strategic-context.ts';
 import {
   saveThesis, updateThesisStatus, getLatestThesis, getAllTheses,
 } from '../src/tools/macro/time-series-db.ts';
@@ -882,6 +883,7 @@ const HTML = `<!DOCTYPE html>
   <button id="refresh-btn" onclick="refresh()">↻ Refresh</button>
   <a href="/rr" class="nav-link" style="margin-left:auto">R&amp;R / G-G →</a>
   <a href="/bs" class="nav-link">Big Short →</a>
+  <a href="/pv" class="nav-link">Persona VI →</a>
   <a href="/ownership" class="nav-link">Shareholder Intel →</a>
 </header>
 <div class="layout">
@@ -2136,6 +2138,7 @@ const RR_HTML = `<!DOCTYPE html>
   <span id="last-updated-rr">—</span>
   <a href="/" class="back">← Dashboard</a>
   <a href="/bs" class="back" style="margin-left:6px">Big Short →</a>
+  <a href="/pv" class="back" style="margin-left:6px">Persona VI →</a>
   <a href="/ownership" class="back" style="margin-left:6px">Shareholder Intel →</a>
 </header>
 <div class="page">
@@ -2971,6 +2974,7 @@ const BS_HTML = `<!DOCTYPE html>
     <a href="/" class="nav">Dashboard</a>
     <a href="/rr" class="nav">R&amp;R / G-G</a>
     <a href="/bs" class="nav active">Big Short</a>
+    <a href="/pv" class="nav">Persona VI</a>
     <a href="/ownership" class="nav">Shareholder Intel</a>
   </div>
 </header>
@@ -4543,6 +4547,167 @@ setInterval(loadData, 120_000);
 </body>
 </html>`;
 
+// ── Persona VI Dashboard HTML ─────────────────────────────────────────────────
+
+const PV_HTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Persona VI — Strategic Actor Registry</title>
+<style>
+  :root { --bg:#0d1117; --surface:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e;
+    --accent:#58a6ff; --red:#f85149; --orange:#d29922; --yellow:#e3b341; --green:#3fb950; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: ui-monospace,monospace; font-size: 12px; }
+  header { display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+    background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  header h1 { font-size: 14px; font-weight: 600; flex: 1; }
+  .nav { color: var(--muted); text-decoration: none; font-size: 11px; padding: 3px 8px;
+    border: 1px solid var(--border); border-radius: 4px; }
+  .nav:hover, .nav.active { color: var(--accent); border-color: var(--accent); }
+  .main { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 12px; }
+  .card-title { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
+    margin-bottom: 10px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+  .convergence-banner { padding: 10px 14px; border-radius: 6px; font-size: 13px; font-weight: 600;
+    display: flex; align-items: center; gap: 12px; }
+  .cv-low    { background: #1a2d1a; border: 1px solid var(--green);  color: var(--green); }
+  .cv-moderate  { background: #2d2a0a; border: 1px solid var(--yellow); color: var(--yellow); }
+  .cv-elevated  { background: #2d1e0a; border: 1px solid var(--orange); color: var(--orange); }
+  .cv-critical  { background: #2d0f0f; border: 1px solid var(--red);  color: var(--red); }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; color: var(--muted); font-size: 10px; text-transform: uppercase;
+    letter-spacing: .05em; padding: 4px 8px; border-bottom: 1px solid var(--border); }
+  td { padding: 5px 8px; border-bottom: 1px solid #21262d; vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  .tag { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 10px; font-weight: 600; }
+  .tag-red  { background: #2d0f0f; color: var(--red); }
+  .tag-org  { background: #2d1e0a; color: var(--orange); }
+  .tag-yel  { background: #2d2a0a; color: var(--yellow); }
+  .tag-grn  { background: #1a2d1a; color: var(--green); }
+  .tag-high  { background: #2d0f0f; color: var(--red); }
+  .tag-med   { background: #2d2a0a; color: var(--yellow); }
+  .p-badge { display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 10px;
+    background: #1f2937; color: var(--accent); border: 1px solid #2d3f55; }
+  .score-adj { color: var(--orange); font-weight: 600; }
+  .score-adj.zero { color: var(--muted); }
+  .flag-line { padding: 5px 0; border-bottom: 1px solid #21262d; font-size: 11px; color: var(--text); }
+  .flag-src { color: var(--accent); font-weight: 600; margin-right: 6px; }
+  #status { color: var(--muted); font-size: 11px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎭 Persona VI — Strategic Actor Registry</h1>
+  <span id="status">Loading...</span>
+  <a href="/" class="nav">Dashboard</a>
+  <a href="/rr" class="nav">R&amp;R / G-G</a>
+  <a href="/bs" class="nav">Big Short</a>
+  <a href="/pv" class="nav active">Persona VI</a>
+  <a href="/ownership" class="nav">Shareholder Intel</a>
+</header>
+<div class="main" id="main">
+  <div style="color:var(--muted);padding:40px;text-align:center">Loading strategic context...</div>
+</div>
+<script>
+const CVG_CLASS = { low:'cv-low', moderate:'cv-moderate', elevated:'cv-elevated', critical:'cv-critical' };
+const SIG_CLASS = { high:'tag-high', medium:'tag-med' };
+
+function adjColor(adj) {
+  return adj > 0 ? 'score-adj' : 'score-adj zero';
+}
+
+function renderPage(ctx) {
+  const cvClass = CVG_CLASS[ctx.convergenceRisk] || 'cv-moderate';
+  const actorRows = ctx.actors.map(a => \`
+    <tr>
+      <td><span class="p-badge">\${a.pModule}</span></td>
+      <td>\${a.actor}</td>
+      <td style="color:var(--muted)">\${a.feedsModule}</td>
+      <td class="\${adjColor(a.scoreAdj)}">\${a.scoreAdj > 0 ? '+' + a.scoreAdj : '0'}</td>
+      <td>\${a.cap}</td>
+      <td style="font-size:11px;color:var(--muted)">\${a.status}</td>
+    </tr>
+  \`).join('');
+
+  const focalRows = ctx.focalPointTimeline.map(fp => \`
+    <tr>
+      <td>\${fp.date}</td>
+      <td>\${fp.event}</td>
+      <td><span class="p-badge">\${fp.actor.match(/P\d/)?.[0] ?? '—'}</span></td>
+      <td style="color:var(--muted)">\${fp.module}</td>
+      <td>T-\${fp.daysAway}d</td>
+      <td><span class="tag \${SIG_CLASS[fp.significance] || 'tag-med'}">\${fp.significance.toUpperCase()}</span></td>
+    </tr>
+  \`).join('');
+
+  const substantiveFlags = ctx.allFlags.filter(f =>
+    !f.includes('INDEX EVENTS:') && !f.includes('GLOBAL EVENTS CALENDAR:')
+  );
+  const flagHtml = substantiveFlags.map(f => {
+    const src = f.match(/^\[([^\]]+)\]/)?.[1] ?? '';
+    const body = src ? f.slice(src.length + 2).trim() : f;
+    return \`<div class="flag-line"><span class="flag-src">[\${src}]</span>\${body}</div>\`;
+  }).join('');
+
+  document.getElementById('main').innerHTML = \`
+    <div class="convergence-banner \${cvClass}">
+      <span>⚑ CONVERGENCE: \${ctx.convergenceRisk.toUpperCase()}</span>
+      <span style="font-size:11px;font-weight:400">\${ctx.activeModules}/7 P-modules active · +\${ctx.totalStrategicAdj}pts total score contribution · \${ctx.date}</span>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Summary</div>
+      <div style="font-size:12px;line-height:1.6">\${ctx.personaVINarrative}</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Strategic Actor Score Table (P1–P7)</div>
+      <table>
+        <thead><tr>
+          <th>Module</th><th>Actor</th><th>Feeds</th>
+          <th>Score Adj</th><th>Cap</th><th>Status</th>
+        </tr></thead>
+        <tbody>\${actorRows}</tbody>
+      </table>
+    </div>
+
+    \${ctx.focalPointTimeline.length > 0 ? \`
+    <div class="card">
+      <div class="card-title">Focal Point Timeline — next 90d (Morris-Shin calendar)</div>
+      <table>
+        <thead><tr><th>Date</th><th>Event</th><th>P</th><th>Module</th><th>T-Days</th><th>Sig</th></tr></thead>
+        <tbody>\${focalRows}</tbody>
+      </table>
+    </div>\` : ''}
+
+    \${substantiveFlags.length > 0 ? \`
+    <div class="card">
+      <div class="card-title">Strategic Flags (all P-modules)</div>
+      \${flagHtml}
+    </div>\` : ''}
+  \`;
+}
+
+async function load() {
+  try {
+    const ctx = await fetch('/api/strategic-context').then(r => r.json());
+    if (ctx.error) throw new Error(ctx.error);
+    document.getElementById('status').textContent = 'Updated ' + ctx.date;
+    renderPage(ctx);
+  } catch (e) {
+    document.getElementById('main').innerHTML =
+      '<div style="color:var(--red);padding:20px">Error: ' + e.message + '</div>';
+    document.getElementById('status').textContent = 'Error';
+  }
+}
+load();
+</script>
+</body>
+</html>
+`;
+
 // ── Ownership Dashboard HTML ──────────────────────────────────────────────────
 
 const OWNERSHIP_HTML = `<!DOCTYPE html>
@@ -4627,6 +4792,7 @@ const OWNERSHIP_HTML = `<!DOCTYPE html>
   <a href="/">Dashboard</a>
   <a href="/rr">R&R</a>
   <a href="/bs">Big Short</a>
+  <a href="/pv">Persona VI</a>
   <a href="/ownership" class="active">Shareholder Intel</a>
 </nav>
 
@@ -6099,6 +6265,21 @@ const server = Bun.serve({
         return Response.json({ headlines, updatedAt: msciRebalCache?.updatedAt ?? null });
       } catch (e) {
         return Response.json({ headlines: [], error: String(e) });
+      }
+    }
+
+    // ── Persona VI routes ─────────────────────────────────────────────────────
+
+    if (url.pathname === '/pv') {
+      return new Response(PV_HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+    }
+
+    if (url.pathname === '/api/strategic-context') {
+      try {
+        const ctx = await computeStrategicContext();
+        return Response.json(ctx);
+      } catch (e) {
+        return Response.json({ error: String(e) }, { status: 500 });
       }
     }
 

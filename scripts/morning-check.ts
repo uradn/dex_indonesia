@@ -18,6 +18,7 @@ import { runDomesticPressureEngine } from '../src/tools/macro/domestic-pressure-
 import { runPoliticalRiskEngine } from '../src/tools/macro/political-risk-engine.js';
 import { runUlnEngine } from '../src/tools/macro/uln-engine.js';
 import { computeSilentCrisis, type ModuleScore } from '../src/tools/macro/silent-crisis-detector.js';
+import { computeStrategicContext, type StrategicContext } from '../src/tools/macro/strategic-context.js';
 import { getLatestThesis, getLatestPoint, updateThesisStatus, saveModuleScore } from '../src/tools/macro/time-series-db.js';
 import { alertFromScore } from '../src/tools/macro/scoring.js';
 import type { AlertLevel } from '../src/tools/macro/types.js';
@@ -90,6 +91,10 @@ const SCD_ORDER = ['fx_defense', 'uln', 'bop', 'sovereign_risk', 'foreign_flow',
 moduleScores.sort((a, b) => SCD_ORDER.indexOf(a.module) - SCD_ORDER.indexOf(b.module));
 
 const crisis = await computeSilentCrisis(moduleScores);
+
+// Persona VI — runs after 13 modules so DB has fresh CDS/Brent
+let strategicCtx: StrategicContext | null = null;
+try { strategicCtx = await computeStrategicContext(); } catch { /* non-fatal */ }
 
 // ─── HEADER ────────────────────────────────────────────────────────────────
 console.log(BAR);
@@ -350,6 +355,45 @@ console.log(`\n${BAR}\n`);
     console.log(`  Catalyst watch: Pertamina loss disclosure, APBN Kita quarterly, Pertamina import cost report.`);
     console.log(`  → Monitor M2 CDS velocity daily. Any sudden revelation → discontinuous CDS jump.\n`);
   }
+}
+
+// ─── PERSONA VI STRATEGIC CONTEXT ────────────────────────────────────────────
+if (strategicCtx) {
+  const ctx = strategicCtx;
+  const cvEmoji = ctx.convergenceRisk === 'critical' ? '🔴' : ctx.convergenceRisk === 'elevated' ? '🟠' : ctx.convergenceRisk === 'moderate' ? '🟡' : '🟢';
+  console.log(`\n## Persona VI — Strategic Actor Registry\n`);
+  console.log(`  ${cvEmoji} Convergence: ${ctx.convergenceRisk.toUpperCase()} | Active: ${ctx.activeModules}/7 P-modules | Score adj: +${ctx.totalStrategicAdj}pts`);
+
+  // Active actor table
+  const activeActors = ctx.actors.filter(a => a.scoreAdj > 0);
+  if (activeActors.length > 0) {
+    console.log(``);
+    for (const a of activeActors) {
+      console.log(`  ${a.pModule}  ${a.actor.padEnd(28)} +${String(a.scoreAdj).padStart(2)}  [${a.feedsModule.padEnd(6)}]  ${a.status}`);
+    }
+  }
+
+  // Focal points ≤30d
+  const upcoming = ctx.focalPointTimeline.filter(e => e.daysAway <= 30);
+  if (upcoming.length > 0) {
+    console.log(`\n  FOCAL POINTS ≤30d:`);
+    for (const fp of upcoming) {
+      const sig = fp.significance === 'high' ? '🔴' : '🟡';
+      console.log(`    ${sig} T-${String(fp.daysAway).padStart(2)}d  ${fp.date}  ${fp.event}`);
+    }
+  }
+
+  // Top strategic flags (active P-modules only, skip calendar summaries)
+  const pvFlags = ctx.allFlags
+    .filter(f => !f.includes('INDEX EVENTS:') && !f.includes('GLOBAL EVENTS CALENDAR:'))
+    .filter(f => activeActors.some(a => f.startsWith(`[${a.pModule}]`)))
+    .slice(0, 4);
+  if (pvFlags.length > 0) {
+    console.log(`\n  STRATEGIC FLAGS:`);
+    for (const f of pvFlags) console.log(`  ⚠️  ${f}`);
+  }
+
+  console.log(`\n${BAR}\n`);
 }
 
 // ─── THESIS TRIGGER CHECK ─────────────────────────────────────────────────
