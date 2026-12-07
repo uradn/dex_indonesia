@@ -8,6 +8,7 @@ import { fetchFoodInflationTe } from './sources/pihps.js';
 import { computeCostRecovery, DOMESTIC_FUEL_PRICES } from './sources/pertamina.js';
 import { fetchDubaiCrude } from './sources/dubai-crude.js';
 import { computeCredibilityResult, credibilityBump, type AnnouncementSignal } from './sources/bayesian-credibility.js';
+import { computeBumnPrivatizationStructure, type BumnPrivatizationStructure } from './bumn-privatization-monitor.js';
 import type { AlertLevel } from './types.js';
 
 export const NARRATIVE_DIVERGENCE_DESCRIPTION = `
@@ -83,6 +84,7 @@ interface NarrativeDivergenceOutput {
   biCredibilityPct: number;        // P(BI credible | track record) posterior %
   kemenkeuCredibilityPct: number;  // P(Kemenkeu credible | track record) posterior %
   bayesianAdj: number;             // score adjustment applied (−12 to +12)
+  bumnPrivatization: BumnPrivatizationStructure;  // P7 strategic feed
 }
 
 // APBN 2026 key assumptions — UU No. 17 Tahun 2025 / Perpres No. 118 Tahun 2025
@@ -100,6 +102,10 @@ const US_CPI_APPROX = 3.0;
 
 export async function runNarrativeDivergenceEngine(): Promise<NarrativeDivergenceOutput> {
   const checks: DivergenceCheck[] = [];
+
+  // P7 BUMN/Danantara/HSC divergence — sync, runs before avg computation
+  const bumnPrivatization = computeBumnPrivatizationStructure();
+  if (bumnPrivatization.checkForM6) checks.push(bumnPrivatization.checkForM6);
 
   // Seed fresh data (parallel)
   const [sbnFresh, biRateFresh, foodInflFresh, dubaiResult] = await Promise.allSettled([
@@ -563,6 +569,7 @@ export async function runNarrativeDivergenceEngine(): Promise<NarrativeDivergenc
     biCredibilityPct: Math.round(biCredibility.posterior * 100),
     kemenkeuCredibilityPct: Math.round(kemenkeuCredibility.posterior * 100),
     bayesianAdj,
+    bumnPrivatization,
   };
 }
 

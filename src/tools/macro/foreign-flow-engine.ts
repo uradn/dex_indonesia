@@ -10,6 +10,7 @@ import { fetchMsciClassification } from './sources/msci-classification.js';
 import type { AlertLevel, IndicatorSnapshot, MacroDataPoint, ModuleScoreCard } from './types.js';
 import { getFreshPoint, stalenessFlag } from './freshness.js';
 import { computeIndexEventStructure, type IndexEventStructure } from './index-event-calendar.js';
+import { computeBumnPrivatizationStructure, type BumnPrivatizationStructure } from './bumn-privatization-monitor.js';
 
 export const FOREIGN_FLOW_DESCRIPTION = `
 MACRO INTELLIGENCE — Foreign Flow Engine (Module 5)
@@ -143,6 +144,7 @@ interface ForeignFlowOutput {
   bryantPhase: 'fast_money' | 'etf_mechanics' | 'mandate_rebalancing' | 'structured_exit' | 'pre_event';
   daysSinceBryant: number;
   indexEvents: IndexEventStructure;       // P5 strategic feed: MSCI/LQ45/FTSE rebalancing calendar
+  bumnPrivatization: BumnPrivatizationStructure;  // P7 strategic feed: Danantara offshore + BUMN IPO + HSC reform
   narrative: string;
 }
 
@@ -451,7 +453,8 @@ export async function runForeignFlowEngine(): Promise<ForeignFlowOutput> {
   const waitGameDiscount = bryantPhase === 'mandate_rebalancing' && reformSpeculationProbability > 50 ? 5 : 0;
   // P5 Index Event Calendar — MSCI quarterly + LQ45 + FTSE rebalancing
   const indexEvents = computeIndexEventStructure();
-  const score = Math.min(100, Math.max(0, (ssviIndex >= 75 ? Math.max(baseScore, 50) : baseScore) + msciScoreBump + cascadeScoreBump + bryantPhaseBonus + sairBonus + indexEvents.scoreAdj - waitGameDiscount));
+  const bumnPrivatization = computeBumnPrivatizationStructure();
+  const score = Math.min(100, Math.max(0, (ssviIndex >= 75 ? Math.max(baseScore, 50) : baseScore) + msciScoreBump + cascadeScoreBump + bryantPhaseBonus + sairBonus + indexEvents.scoreAdj + bumnPrivatization.scoreAdjM5 - waitGameDiscount));
   const alertLevel = ALERT_ORDER[Math.max(ALERT_ORDER.indexOf(alertFromScore(score)), ALERT_ORDER.indexOf(ssviFloorAlert))]!;
   const flags: string[] = [];
   // EIDO shares outstanding — redemption acceleration signal
@@ -565,6 +568,7 @@ export async function runForeignFlowEngine(): Promise<ForeignFlowOutput> {
   // Herding cascade flags
   flags.push(...herdingCascade.flags);
   for (const f of indexEvents.flags) flags.push(f);
+  for (const f of bumnPrivatization.flags) flags.push(f);
 
   // Freshness gate — M5 primary inputs: EIDO daily + SBN foreign ownership monthly
   const [freshEido, freshSbnOwn] = await Promise.all([
@@ -609,6 +613,7 @@ export async function runForeignFlowEngine(): Promise<ForeignFlowOutput> {
     bryantPhase,
     daysSinceBryant,
     indexEvents,
+    bumnPrivatization,
     narrative,
   };
 }
