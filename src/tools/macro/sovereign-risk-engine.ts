@@ -12,6 +12,7 @@ import { fetchDebtGdpImf } from './sources/imf.js';
 import { fetchUst10y } from './sources/yahoo-macro.js';
 import type { AlertLevel, IndicatorSnapshot, ModuleScoreCard, MacroDataPoint } from './types.js';
 import { getFreshPoint, stalenessFlag } from './freshness.js';
+import { computeRatingAgencyStructure, type RatingAgencyStructure } from './rating-agency-monitor.js';
 
 export const SOVEREIGN_RISK_DESCRIPTION = `
 MACRO INTELLIGENCE — Sovereign Risk Engine (Module 2)
@@ -66,6 +67,7 @@ interface SovereignOutput {
   termPremium: ReturnType<typeof computeTermPremium> | null;
   sbnUstSpread: number | null;  // SBN 10Y − UST 10Y; narrowing = outflow risk
   ust10y: number | null;
+  ratingAgency: RatingAgencyStructure;  // Persona VI strategic feed
   narrative: string;
 }
 
@@ -274,6 +276,11 @@ export async function runSovereignRiskEngine(): Promise<SovereignOutput> {
     fiscalCredibilityIndex = 50;
   }
 
+  // Rating Agency Monitor (P2 Strategic Actor Registry) — M2 score adjustment + Persona VI feed
+  // Run after CDS level known; score applied before alertLevel; flags appended after const flags.
+  const ratingAgency = await computeRatingAgencyStructure(currentCds?.value ?? 80);
+  sovereignRiskScore = Math.min(100, sovereignRiskScore + ratingAgency.scoreAdj);
+
   // BI yield policy: set BI_BUYS_LONG_SBN=false when BI explicitly abstains from 10Y+ purchases
   // (yield control abandoned — APBN funding cost rises without BI backstop → yield spiral risk)
   const biAbstainedFromLongEnd = process.env.BI_BUYS_LONG_SBN === 'false';
@@ -281,6 +288,7 @@ export async function runSovereignRiskEngine(): Promise<SovereignOutput> {
 
   const alertLevel = alertFromScore(sovereignRiskScore);
   const flags = detectFlags(validSnapshots);
+  for (const f of ratingAgency.flags) flags.push(f);
 
   // Freshness gate — M2's primary inputs are daily-scraped; scraper failure goes silent otherwise
   const [freshCds, freshSbn] = await Promise.all([
@@ -341,6 +349,7 @@ export async function runSovereignRiskEngine(): Promise<SovereignOutput> {
     termPremium,
     sbnUstSpread,
     ust10y: currentUst10y?.value ?? null,
+    ratingAgency,
     narrative,
   };
 }
@@ -399,6 +408,16 @@ function formatOutput(output: SovereignOutput & { termPremium: ReturnType<typeof
       : `| CDS Velocity | insufficient history |`,
     ``,
     output.scoreCard.flags.length > 0 ? `## Flags\n${output.scoreCard.flags.map((f) => `- ⚠️ ${f}`).join('\n')}` : '',
+    ``,
+    `## Rating Agencies (Strategic Actor Registry P2)`,
+    `| Agency | Rating | Outlook | Last Action | Next Est. Review | Score Adj |`,
+    `|--------|--------|---------|-------------|------------------|-----------|`,
+    `| Fitch | ${output.ratingAgency.fitch.rating} | ${output.ratingAgency.fitch.outlook.replace('_', ' ')} | ${output.ratingAgency.fitch.lastActionDate ?? 'unknown'} | ~${output.ratingAgency.fitch.nextEstimatedReview ?? 'unknown'} | — |`,
+    `| S&P | ${output.ratingAgency.sp.rating} | ${output.ratingAgency.sp.outlook.replace('_', ' ')} | ${output.ratingAgency.sp.lastActionDate ?? 'unknown'} | ~${output.ratingAgency.sp.nextEstimatedReview ?? 'unknown'} | — |`,
+    `| Moody's | ${output.ratingAgency.moodys.rating} | ${output.ratingAgency.moodys.outlook.replace('_', ' ')} | ${output.ratingAgency.moodys.lastActionDate ?? 'unknown'} | ~${output.ratingAgency.moodys.nextEstimatedReview ?? 'unknown'} | — |`,
+    `| **M2 Score Adj** | — | — | — | — | **+${output.ratingAgency.scoreAdj}** |`,
+    ``,
+    `**Lag Model:** CDS ${output.ratingAgency.lagModel.cdsImpliedRating} implied (${output.ratingAgency.lagModel.cdsImpliedScore}) vs agencies avg ${output.ratingAgency.lagModel.avgActualScore} — ${output.ratingAgency.lagModel.lagCategory}${output.ratingAgency.lagModel.dimRiskEstimate ? ` | DIM risk: ${output.ratingAgency.lagModel.dimRiskEstimate}` : ''}`,
     ``,
     `## Data Quality`,
     bloombergAvailable() ? '- Bloomberg: CONNECTED (CDS, SBN yield, EMBI)' : '- Bloomberg: not configured — CDS/EMBI unavailable',
