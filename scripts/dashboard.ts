@@ -4589,12 +4589,28 @@ const PV_HTML = `<!DOCTYPE html>
   .tag-high  { background: #2d0f0f; color: var(--red); }
   .tag-med   { background: #2d2a0a; color: var(--yellow); }
   .p-badge { display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 10px;
-    background: #1f2937; color: var(--accent); border: 1px solid #2d3f55; }
+    background: #1f2937; color: var(--accent); border: 1px solid #2d3f55; cursor: pointer; }
+  .p-badge:hover { background: #2d3f55; }
   .score-adj { color: var(--orange); font-weight: 600; }
   .score-adj.zero { color: var(--muted); }
   .flag-line { padding: 5px 0; border-bottom: 1px solid #21262d; font-size: 11px; color: var(--text); }
   .flag-src { color: var(--accent); font-weight: 600; margin-right: 6px; }
   #status { color: var(--muted); font-size: 11px; }
+  .det-row td { padding: 0; border-bottom: none; }
+  .det-panel { display: none; background: rgba(88,166,255,.04); border-top: 1px solid var(--border);
+    padding: 10px 16px; font-size: 11px; }
+  .det-panel.open { display: block; }
+  .det-panel table { font-size: 11px; }
+  .det-panel th { font-size: 10px; }
+  .det-row-sep { border-bottom: 1px solid var(--border) !important; }
+  .det-metric { display: inline-block; margin-right: 14px; white-space: nowrap; }
+  .det-metric .lbl { color: var(--muted); margin-right: 4px; }
+  .det-link { color: var(--accent); text-decoration: none; font-size: 10px;
+    border: 1px solid #2d3f55; border-radius: 3px; padding: 1px 7px; margin-right: 6px; }
+  .det-link:hover { background: #1f2937; }
+  .pill-met    { background: #1a2d1a; color: var(--green); border-radius: 3px; padding: 1px 6px; }
+  .pill-part   { background: #2d2a0a; color: var(--yellow); border-radius: 3px; padding: 1px 6px; }
+  .pill-pend   { background: #21262d; color: var(--muted); border-radius: 3px; padding: 1px 6px; }
 </style>
 </head>
 <body>
@@ -4618,16 +4634,205 @@ function adjColor(adj) {
   return adj > 0 ? 'score-adj' : 'score-adj zero';
 }
 
+function toggleDet(pm) {
+  const el = document.getElementById('det-' + pm);
+  if (el) el.classList.toggle('open');
+}
+
+function condPill(v) {
+  if (v === 'met')     return '<span class="pill-met">met</span>';
+  if (v === 'partial') return '<span class="pill-part">partial</span>';
+  return '<span class="pill-pend">pending</span>';
+}
+
+function renderDet(a) {
+  const d = a.detail;
+  if (!d) return '<span style="color:var(--muted)">No detail available.</span>';
+  const pm = a.pModule;
+
+  if (pm === 'P1') {
+    const vpDays = d.daysSinceVPVacant != null ? d.daysSinceVPVacant + ' hari kosong' : '—';
+    const sbk = d.scoreBreakdown || {};
+    return \`
+      <div style="margin-bottom:8px">
+        <span class="det-metric"><span class="lbl">Presiden:</span>\${d.presidentStatus}</span>
+        <span class="det-metric"><span class="lbl">VP:</span>\${d.vpStatus} · \${vpDays}</span>
+        <span class="det-metric"><span class="lbl">Succession:</span>\${d.successionPath}</span>
+        \${d.caretakerMode ? '<span style="color:var(--red);font-weight:600">⚑ TRIPARTITE CARETAKER AKTIF</span>' : ''}
+        \${d.mprElectionDeadline ? '<span class="det-metric"><span class="lbl">MPR deadline:</span>' + d.mprElectionDeadline + ' (hari ke-' + (d.daysInMprWindow||0) + '/30)</span>' : ''}
+      </div>
+      <div style="margin-bottom:8px">
+        <span class="det-metric"><span class="lbl">Menkeu:</span>\${d.menkeu}</span>
+        <span class="det-metric"><span class="lbl">Menko Ekono:</span>\${d.menkoperekonomian}</span>
+        <span class="det-metric"><span class="lbl">Menko Polhukam:</span>\${d.menkopolhukam}</span>
+        <span class="det-metric"><span class="lbl">BPI Danantara:</span>\${d.bpiDanantaraChief}</span>
+      </div>
+      <div style="margin-bottom:4px;color:var(--muted);font-size:10px">
+        Score: Pres +\${sbk.presidentVacant||0} · VP +\${sbk.vpVacant||0} · Tripartite +\${sbk.tripartiteCaretaker||0} · MPR window +\${sbk.mprWindowDays||0}
+      </div>
+      <div>
+        <a href="/ownership?tab=concentration" class="det-link">→ Concentration (BUMN)</a>
+        <a href="/ownership?tab=network" class="det-link">→ Network Graph</a>
+      </div>
+    \`;
+  }
+
+  if (pm === 'P2') {
+    const ags = d.agencies || [];
+    const outlookColor = o => o === 'negative' || o === 'watch_negative' ? 'var(--red)' : o === 'stable' ? 'var(--muted)' : 'var(--yellow)';
+    const rows = ags.map(ag => \`<tr>
+      <td>\${ag.name}</td>
+      <td style="font-weight:600">\${ag.rating}</td>
+      <td style="color:\${outlookColor(ag.outlook)}">\${ag.outlook}</td>
+      <td style="color:var(--muted)">\${ag.nextReview ?? '—'}</td>
+    </tr>\`).join('');
+    return \`
+      <table style="margin-bottom:10px">
+        <tr><th>Agency</th><th>Rating</th><th>Outlook</th><th>Next Review</th></tr>
+        \${rows}
+      </table>
+      <div style="margin-bottom:6px">
+        <span class="det-metric"><span class="lbl">CDS level:</span>\${d.cdsLevel != null ? d.cdsLevel.toFixed(1) + 'bps' : '—'}</span>
+        <span class="det-metric"><span class="lbl">Lag:</span>\${d.lagNotch > 0 ? '+' + d.lagNotch + 'n (CDS leads — agencies over-optimistic)' : d.lagNotch < 0 ? d.lagNotch + 'n (agencies lead)' : 'neutral'}</span>
+      </div>
+      \${d.dimRiskEstimate ? '<div style="color:var(--orange)">⚑ DIM risk: ' + d.dimRiskEstimate + '</div>' : ''}
+      <div style="margin-top:6px">
+        <a href="/ownership?tab=network" class="det-link">→ Network (foreign custodian exits)</a>
+      </div>
+    \`;
+  }
+
+  if (pm === 'P3') {
+    const buf = d.brentVsBreakeven != null ? (d.brentVsBreakeven >= 0 ? '+' : '') + d.brentVsBreakeven.toFixed(1) : '—';
+    const bufColor = d.brentVsBreakeven != null ? (d.brentVsBreakeven >= 15 ? 'var(--green)' : d.brentVsBreakeven >= 5 ? 'var(--yellow)' : 'var(--red)') : 'var(--muted)';
+    return \`
+      <div style="margin-bottom:8px">
+        <span class="det-metric"><span class="lbl">Brent:</span>\${d.brentPrice != null ? '$' + d.brentPrice.toFixed(1) : '—'}</span>
+        <span class="det-metric"><span class="lbl">Saudi breakeven:</span>$\${d.saudiBreakeven}</span>
+        <span class="det-metric"><span class="lbl">Buffer:</span><b style="color:\${bufColor}">\${buf}/bbl</b></span>
+        <span class="det-metric"><span class="lbl">Russia cheating:</span>\${d.russiaCheatSignal ? '<span style="color:var(--red)">YES</span>' : 'no'}</span>
+        <span class="det-metric"><span class="lbl">Game state:</span>\${d.gameState}</span>
+      </div>
+      <div>
+        <span class="det-metric"><span class="lbl">Last:</span>\${d.lastDecision ?? '—'} (\${d.lastDecisionDate ?? '—'})</span>
+        <span class="det-metric"><span class="lbl">Next meeting:</span>\${d.nextMeetingDate ?? '—'}</span>
+        <span class="det-metric"><span class="lbl">Active cuts:</span>\${d.activeCutsMbpd != null ? d.activeCutsMbpd + 'Mbpd' : '—'}</span>
+      </div>
+    \`;
+  }
+
+  if (pm === 'P4') {
+    const fcl = d.fclRequested ? '<span style="color:var(--red)">REQUESTED (distress)</span>'
+      : d.fclEligible ? '<span style="color:var(--green)">eligible / not requested</span>'
+      : '<span style="color:var(--muted)">ineligible</span>';
+    const gap = d.gdpForecast != null ? (d.gdpApbnTarget - d.gdpForecast).toFixed(1) : null;
+    const faColor = d.fiscalAssessment === 'critical' ? 'var(--red)' : d.fiscalAssessment === 'concerned' ? 'var(--orange)' : d.fiscalAssessment === 'favorable' ? 'var(--green)' : 'var(--muted)';
+    return \`
+      <div style="margin-bottom:8px">
+        <span class="det-metric"><span class="lbl">Fiscal assessment:</span><b style="color:\${faColor}">\${(d.fiscalAssessment||'').toUpperCase()}</b></span>
+        <span class="det-metric"><span class="lbl">IMF GDP:</span>\${d.gdpForecast != null ? d.gdpForecast + '%' : '—'}
+          \${gap != null ? '<span style="color:var(--muted)">vs APBN ' + d.gdpApbnTarget + '% (gap ' + (gap >= 0 ? '-' : '+') + Math.abs(gap) + 'pp)</span>' : ''}</span>
+        <span class="det-metric"><span class="lbl">FCL:</span>\${fcl}</span>
+      </div>
+      <div>
+        <span class="det-metric"><span class="lbl">Next consult:</span>\${d.nextConsultDate ?? '—'}
+          \${d.daysToNextConsult != null ? '<span style="color:var(--muted)">(T-' + d.daysToNextConsult + 'd)</span>' : ''}</span>
+      </div>
+    \`;
+  }
+
+  if (pm === 'P5') {
+    const evRows = (d.upcomingEvents || []).map(e => \`<tr>
+      <td>\${e.name}</td>
+      <td>\${e.effectiveDate}</td>
+      <td>T-\${e.daysAway}d</td>
+      <td>\${e.estimatedOutflowUsdBn != null ? '$' + e.estimatedOutflowUsdBn.toFixed(2) + 'B' : '—'}</td>
+    </tr>\`).join('');
+    const rc = d.msciReformConditions || {};
+    const metCount = Object.values(rc).filter(v => v === 'met').length;
+    const wtList = (d.watchTickers || []).join(', ') || '—';
+    return \`
+      <table style="margin-bottom:10px">
+        <tr><th>Index</th><th>Effective</th><th>T-Days</th><th>Est. Outflow</th></tr>
+        \${evRows}
+      </table>
+      <div style="margin-bottom:8px">
+        <span class="det-metric"><span class="lbl">Watch tickers:</span><b>\${wtList}</b></span>
+        <span class="det-metric"><span class="lbl">Status:</span>\${d.msciClassificationStatus}</span>
+      </div>
+      <div style="margin-bottom:8px">
+        <span class="lbl" style="margin-right:6px">MSCI reform (\${metCount}/5 met):</span>
+        OJK Board \${condPill(rc.ojkBoard)} &nbsp;
+        Investor Comms \${condPill(rc.investorComms)} &nbsp;
+        HSC Rules \${condPill(rc.hscRules)} &nbsp;
+        LQ45 \${condPill(rc.lq45)} &nbsp;
+        Criminal \${condPill(rc.criminal)}
+      </div>
+      <div>
+        <a href="/ownership?tab=anomalies" class="det-link">→ Anomalies (watch tickers)</a>
+        <a href="/ownership?tab=wash" class="det-link">→ Wash (velocity flippers)</a>
+      </div>
+    \`;
+  }
+
+  if (pm === 'P6') {
+    const evRows = (d.events || []).map(e => \`<tr>
+      <td>\${e.name}</td>
+      <td>\${e.date}</td>
+      <td>T-\${e.daysAway}d</td>
+      <td><span class="tag \${e.significance === 'high' ? 'tag-high' : 'tag-med'}">\${e.significance.toUpperCase()}</span></td>
+    </tr>\`).join('');
+    return \`
+      <table>
+        <tr><th>Event</th><th>Date</th><th>T-Days</th><th>Sig</th></tr>
+        \${evRows || '<tr><td colspan="4" style="color:var(--muted)">No events ≤90d</td></tr>'}
+      </table>
+    \`;
+  }
+
+  if (pm === 'P7') {
+    const ipo = d.ipoPipeline || [];
+    const ipoRows = ipo.map(p => \`<tr>
+      <td style="font-weight:600">\${p.ticker}</td>
+      <td>\${p.date}</td>
+      <td>T-\${p.daysToIpo}d</td>
+      <td>\${p.sizeUsdBn != null ? '$' + p.sizeUsdBn.toFixed(1) + 'B' : '—'}</td>
+    </tr>\`).join('');
+    const hscColor = d.hscReformStatus === 'met' ? 'var(--green)' : d.hscReformStatus === 'partial' ? 'var(--yellow)' : 'var(--muted)';
+    const dtColor = d.danantaraStatus === 'deployed' ? 'var(--red)' : d.danantaraStatus === 'deploying' ? 'var(--orange)' : 'var(--muted)';
+    return \`
+      <div style="margin-bottom:8px">
+        <span class="det-metric"><span class="lbl">HSC reform:</span><span style="color:\${hscColor}">\${d.hscReformStatus}</span></span>
+        <span class="det-metric"><span class="lbl">Danantara offshore:</span><span style="color:\${dtColor}">\${d.offshoreAum != null ? '$' + d.offshoreAum.toFixed(1) + 'B' : '$0B'} (\${d.danantaraStatus})</span></span>
+        \${d.announcedDate ? '<span class="det-metric"><span class="lbl">Announced:</span>' + d.announcedDate + '</span>' : ''}
+      </div>
+      \${ipo.length > 0 ? \`<table style="margin-bottom:10px">
+        <tr><th>Ticker</th><th>Target Date</th><th>T-Days</th><th>Est. Size</th></tr>
+        \${ipoRows}
+      </table>\` : '<div style="color:var(--muted);margin-bottom:10px">No active IPO pipeline (≤180d).</div>'}
+      <div>
+        <a href="/ownership?tab=network" class="det-link">→ Network (Danantara node)</a>
+        <a href="/ownership?tab=concentration" class="det-link">→ Concentration (BUMN bloc)</a>
+      </div>
+    \`;
+  }
+
+  return '<span style="color:var(--muted)">No detail for ' + pm + '</span>';
+}
+
 function renderPage(ctx) {
   const cvClass = CVG_CLASS[ctx.convergenceRisk] || 'cv-moderate';
   const actorRows = ctx.actors.map(a => \`
-    <tr>
-      <td><span class="p-badge">\${a.pModule}</span></td>
+    <tr onclick="toggleDet('\${a.pModule}')" style="cursor:pointer">
+      <td><span class="p-badge" title="Click to expand">\${a.pModule}</span></td>
       <td>\${a.actor}</td>
       <td style="color:var(--muted)">\${a.feedsModule}</td>
       <td class="\${adjColor(a.scoreAdj)}">\${a.scoreAdj > 0 ? '+' + a.scoreAdj : '0'}</td>
       <td>\${a.cap}</td>
       <td style="font-size:11px;color:var(--muted)">\${a.status}</td>
+    </tr>
+    <tr class="det-row">
+      <td colspan="6" class="det-row-sep"><div class="det-panel" id="det-\${a.pModule}">\${renderDet(a)}</div></td>
     </tr>
   \`).join('');
 
@@ -4663,7 +4868,7 @@ function renderPage(ctx) {
     </div>
 
     <div class="card">
-      <div class="card-title">Strategic Actor Score Table (P1–P7)</div>
+      <div class="card-title">Strategic Actor Score Table (P1–P7) <span style="font-size:9px;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">— klik baris untuk detail ↓</span></div>
       <table>
         <thead><tr>
           <th>Module</th><th>Actor</th><th>Feeds</th>
@@ -4995,6 +5200,7 @@ const OWNERSHIP_HTML = `<!DOCTYPE html>
       <div id="graph-tooltip" style="display:none;position:absolute;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:10px;font-size:12px;pointer-events:none;z-index:20;max-width:260px"></div>
     </div>
     <div id="net-stats" style="margin-top:8px;font-size:11px;color:var(--muted)"></div>
+    <div id="net-banner" style="margin-top:8px"></div>
   </div>
 
   <!-- CONCENTRATION TAB -->
@@ -5121,11 +5327,30 @@ let networkLoaded = false;
 let instChart = null;
 let kvdChart = null;
 
+// ── Persona VI strategic context (fetched once, shared by all tabs) ────────────
+let _sCtx = null;
+async function ensureSCtx() {
+  if (_sCtx) return _sCtx;
+  try { _sCtx = await fetch('/api/strategic-context').then(r => r.json()); } catch {}
+  return _sCtx;
+}
+function getActor(pm) { return (_sCtx && _sCtx.actors) ? _sCtx.actors.find(function(a) { return a.pModule === pm; }) : null; }
+
+function renderStrategicBanner(items) {
+  if (!items || !items.length) return '';
+  return '<div style="background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.2);border-radius:6px;padding:7px 12px;margin-bottom:12px;font-size:11px;line-height:1.6">' +
+    items.map(function(it) {
+      return '<span style="color:var(--accent);font-weight:600">' + it.tag + '</span> ' + it.msg;
+    }).join('<br>') +
+  '</div>';
+}
+
 // ── Tab switching ──────────────────────────────────────────────────────────────
 function switchTab(name) {
   document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', ['emiten','investor','foreign','anomalies','network','concentration','wash','institutions'][i] === name));
   document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
   document.getElementById('tab-' + name).classList.add('active');
+  ensureSCtx();  // warm cache; tabs read _sCtx when they render
   if (name === 'wash' && !washLoaded) { washLoaded = true; loadWashScreener(); }
   if (name === 'institutions' && !instLoaded) { instLoaded = true; loadInstitutions(); loadKnownVsDark(); }
   if (name === 'anomalies' && !anomLoaded) { anomLoaded = true; autoLoadAnomalies(); }
@@ -5235,10 +5460,24 @@ function renderAnomalyTable(rows, priceMap, label, minDelta) {
     + '<th ' + thStyle + ' data-col="price_30d" onclick="sortAnom(this.dataset.col)">Price 30d' + sortArrow('price_30d') + '</th>'
     + '</tr>'
     + (display.length ? display.map(function(r) {
+        var p5a = getActor('P5');
+        var wt = (p5a && p5a.detail && p5a.detail.watchTickers) ? p5a.detail.watchTickers : [];
+        var isWatch = wt.indexOf(r.share_code) !== -1;
+        var STATE_KW = ['ASABRI','DJS KETENAGAKERJAAN','TASPEN','DANANTARA','INDONESIA INVESTMENT AUTHORITY','LPI','INA '];
+        var nm = (r.investor_name || '').toUpperCase();
+        var isState = STATE_KW.some(function(k) { return nm.indexOf(k) !== -1; });
+        var p7a = getActor('P7');
+        var danDeploying = p7a && p7a.detail && (p7a.detail.danantaraStatus === 'deploying' || p7a.detail.danantaraStatus === 'deployed');
         return '<tr>'
           + '<td>' + badge(r.event, r.event) + '</td>'
-          + '<td style="font-weight:600;cursor:pointer;color:var(--accent)" data-code="' + esc(r.share_code) + '" onclick="gotoEmiten(this.dataset.code)">' + esc(r.share_code) + '</td>'
-          + '<td style="font-size:11px;cursor:pointer;color:var(--accent)" data-inv="' + esc(r.investor_name) + '" onclick="gotoInvestor(this.dataset.inv)">' + esc(r.investor_name) + '</td>'
+          + '<td style="font-weight:600;cursor:pointer;color:var(--accent)" data-code="' + esc(r.share_code) + '" onclick="gotoEmiten(this.dataset.code)">'
+          + esc(r.share_code)
+          + (isWatch ? ' <span style="background:rgba(219,109,40,.2);color:#db6d28;border-radius:3px;padding:0 4px;font-size:9px;font-weight:700">P5</span>' : '')
+          + '</td>'
+          + '<td style="font-size:11px;cursor:pointer;color:var(--accent)" data-inv="' + esc(r.investor_name) + '" onclick="gotoInvestor(this.dataset.inv)">'
+          + esc(r.investor_name)
+          + (isState && danDeploying ? ' <span style="background:rgba(163,113,247,.2);color:#a371f7;border-radius:3px;padding:0 4px;font-size:9px;font-weight:700">P7</span>' : '')
+          + '</td>'
           + '<td style="text-align:right">' + (r.pct_curr != null ? r.pct_curr.toFixed(2) + '%' : '—') + '</td>'
           + '<td style="text-align:right" class="' + (r.delta_pct > 0 ? 'delta-pos' : r.delta_pct < 0 ? 'delta-neg' : '') + '">' + (r.delta_pct != null ? fmtPct(r.delta_pct) : '—') + '</td>'
           + '<td style="text-align:right">' + (priceMap ? priceChip(priceMap[r.share_code] != null ? priceMap[r.share_code] : null, r.event) : '<span style="color:var(--muted)">…</span>') + '</td>'
@@ -5549,15 +5788,32 @@ async function loadAnomalies() {
   el.innerHTML = '<div class="empty">Loading…</div>';
   _anomSortCol = null; _anomSortDir = -1; _anomFlagsOnly = false;
   try {
+    await ensureSCtx();
     const rows = await fetch('/api/ownership/anomalies?' + qs).then(r => r.json());
     if (!rows?.length) { el.innerHTML = '<div class="empty">Tidak ada anomali.</div>'; return; }
     const snapshotDate = rows[0]?.date ?? (date ? date + '-28' : '');
     _anomRows = rows; _anomLabel = snapshotDate; _anomMinDelta = minDelta;
-    el.innerHTML = renderAnomalyTable(rows, null, snapshotDate, minDelta);
+
+    // Build strategic banner for anomalies tab
+    const bannerItems = [];
+    const p5 = getActor('P5');
+    const p7 = getActor('P7');
+    if (p5 && p5.detail) {
+      const ev0 = (p5.detail.upcomingEvents || [])[0];
+      const wt = p5.detail.watchTickers || [];
+      if (ev0 && ev0.daysAway <= 21) bannerItems.push({ tag: '[P5]', msg: ev0.name + ' T-' + ev0.daysAway + 'd — anomali pada ticker watch list = expected mechanical outflow.' });
+      if (wt.length) bannerItems.push({ tag: '[P5]', msg: 'Watch tickers: <b>' + wt.join(', ') + '</b> (index removal — perubahan delta expected, bukan stress).' });
+    }
+    if (p7 && p7.detail && (p7.detail.danantaraStatus === 'deploying' || p7.detail.danantaraStatus === 'deployed')) {
+      bannerItems.push({ tag: '[P7]', msg: 'Danantara ' + p7.detail.danantaraStatus + ' ($' + (p7.detail.offshoreAum != null ? p7.detail.offshoreAum.toFixed(1) : '?') + 'B) — BUMN bloc anomali beli besar bisa state-directed, bukan stress signal.' });
+    }
+    const banner = renderStrategicBanner(bannerItems);
+
+    el.innerHTML = banner + renderAnomalyTable(rows, null, snapshotDate, minDelta);
     const codes = [...new Set(rows.map(r => r.share_code))].join(',');
     const pm = await fetch('/api/ownership/price-impact?codes=' + encodeURIComponent(codes) + '&date=' + encodeURIComponent(snapshotDate)).then(r => r.json());
     _anomPriceMap = pm;
-    el.innerHTML = renderAnomalyTable(rows, pm, snapshotDate, minDelta);
+    el.innerHTML = banner + renderAnomalyTable(rows, pm, snapshotDate, minDelta);
   } catch (e) { el.innerHTML = '<div class="empty">Error: ' + e.message + '</div>'; }
 }
 
@@ -5575,6 +5831,30 @@ async function loadNetwork() {
   const container = document.getElementById('graph-canvas');
   container.innerHTML = '<div style="color:var(--muted);text-align:center;padding:40px 0">Building graph…</div>';
   document.getElementById('net-stats').textContent = '';
+
+  await ensureSCtx();
+  // Strategic banner for network tab
+  const netBannerItems = [];
+  const p5n = getActor('P5');
+  const p2n = getActor('P2');
+  const p7n = getActor('P7');
+  if (p5n && p5n.detail) {
+    const ev0 = (p5n.detail.upcomingEvents || [])[0];
+    const wt = p5n.detail.watchTickers || [];
+    if (ev0 && ev0.daysAway <= 21) netBannerItems.push({ tag: '[P5]', msg: ev0.name + ' T-' + ev0.daysAway + 'd — ring merah putus-putus = emiten dalam watch list (expected outflow).' });
+    else if (wt.length) netBannerItems.push({ tag: '[P5]', msg: 'Watch tickers: <b>' + wt.join(', ') + '</b> — ring merah = index removal.' });
+  }
+  if (p2n && p2n.detail && p2n.detail.lagCategory === 'leading') {
+    netBannerItems.push({ tag: '[P2]', msg: 'CDS leading agencies ' + p2n.detail.lagNotch + ' notch — foreign custodian (biru) exit risk elevated. DIM: ' + (p2n.detail.dimRiskEstimate || 'n/a') });
+  }
+  if (p7n && p7n.detail && (p7n.detail.danantaraStatus === 'deploying' || p7n.detail.danantaraStatus === 'deployed')) {
+    netBannerItems.push({ tag: '[P7]', msg: 'Danantara ' + p7n.detail.danantaraStatus + ' — node ungu = state entities; deployment aktif = beli koordinasi expected.' });
+  }
+  const netBannerHtml = renderStrategicBanner(netBannerItems);
+  if (netBannerItems.length > 0) {
+    const bannerEl = document.getElementById('net-banner');
+    if (bannerEl) bannerEl.innerHTML = netBannerHtml;
+  }
 
   try {
     const investors = await fetch('/api/ownership/network?' + qs).then(r => r.json());
@@ -5614,10 +5894,13 @@ async function loadNetwork() {
     const emitenSet = new Set();
     investors.forEach(inv => inv.codes.split(',').filter(Boolean).forEach(c => emitenSet.add(c)));
 
+    const p5nActor = getActor('P5');
+    const watchSet = new Set((p5nActor && p5nActor.detail && p5nActor.detail.watchTickers) ? p5nActor.detail.watchTickers : []);
+
     const gnodes = [
       ...investors.map(inv => ({ id: 'inv_' + inv.investor_name, type: 'investor', data: inv,
         r: Math.max(5, Math.min(20, inv.emiten_count * 1.8)), color: nodeColor(inv) })),
-      ...[...emitenSet].map(c => ({ id: 'em_' + c, type: 'emiten', label: c, r: 5, color: '#8b949e' })),
+      ...[...emitenSet].map(c => ({ id: 'em_' + c, type: 'emiten', label: c, r: 5, color: '#8b949e', isWatch: watchSet.has(c) })),
     ];
     const idxMap = Object.fromEntries(gnodes.map((n,i) => [n.id, i]));
     const links = [];
@@ -5659,6 +5942,15 @@ async function loadNetwork() {
       .attr('stroke-width', 1.5)
       .attr('stroke-opacity', 0.4);
 
+    // P5 watch ticker ring — dashed red ring around emiten nodes in removal watch list
+    node.filter(d => d.type === 'emiten' && d.isWatch).append('circle')
+      .attr('r', d => d.r + 4)
+      .attr('fill', 'none')
+      .attr('stroke', '#f85149')
+      .attr('stroke-width', 1.5)
+      .attr('stroke-dasharray', '3,2')
+      .attr('stroke-opacity', 0.8);
+
     // Labels only for investors with many holdings
     node.filter(d => d.type === 'investor' && d.data.emiten_count >= 8).append('text')
       .text(d => d.data.investor_name.split(' ').slice(0,3).join(' '))
@@ -5672,16 +5964,27 @@ async function loadNetwork() {
 
     // Tooltip
     const tip = document.getElementById('graph-tooltip');
+    const p7nAct = getActor('P7');
     node.on('mouseover', (e, d) => {
       if (d.type === 'investor') {
         const inv = d.data;
+        const nm = (inv.investor_name || '').toUpperCase();
+        const isStateTip = STATE_KW.some(k => nm.includes(k));
+        const p7tip = isStateTip && p7nAct && p7nAct.detail
+          ? '<br><span style="color:#a371f7;font-size:10px">⬡ State entity' +
+            (p7nAct.detail.danantaraStatus !== 'unknown' ? ' · Danantara ' + p7nAct.detail.danantaraStatus +
+              (p7nAct.detail.offshoreAum != null ? ' $' + p7nAct.detail.offshoreAum.toFixed(1) + 'B offshore' : '') : '') +
+            '</span>'
+          : '';
         tip.innerHTML = \`<b>\${esc(inv.investor_name)}</b><br>
           \${inv.local_foreign === 'A' ? '🌐 Asing' : '🏠 Lokal'} · \${esc(inv.nationality || '')}<br>
           Pegang <b>\${inv.emiten_count}</b> emiten · avg \${inv.avg_pct.toFixed(2)}%<br>
-          <span style="font-size:10px;color:var(--muted)">\${inv.codes.split(',').slice(0,8).join(', ')}\${inv.codes.split(',').length > 8 ? '…' : ''}</span><br>
+          <span style="font-size:10px;color:var(--muted)">\${inv.codes.split(',').slice(0,8).join(', ')}\${inv.codes.split(',').length > 8 ? '…' : ''}</span>\${p7tip}<br>
           <span style="font-size:10px;color:var(--accent)">↗ Klik → portofolio investor</span>\`;
       } else {
-        tip.innerHTML = \`<b>\${esc(d.label)}</b><br><span style="color:var(--muted);font-size:11px">↗ Klik → tab Emiten</span>\`;
+        const isWatchTip = d.isWatch;
+        const p5tip = isWatchTip ? '<br><span style="color:#f85149;font-size:10px">⚑ P5 watch ticker — index removal expected</span>' : '';
+        tip.innerHTML = \`<b>\${esc(d.label)}</b>\${p5tip}<br><span style="color:var(--muted);font-size:11px">↗ Klik → tab Emiten</span>\`;
       }
       tip.style.display = 'block';
       tip.style.left = (e.offsetX + 12) + 'px';
@@ -5742,6 +6045,28 @@ async function loadConcentration() {
   document.getElementById('state-result').innerHTML = '';
 
   try {
+    await ensureSCtx();
+    // Build strategic banner for concentration tab
+    const concBannerItems = [];
+    const p7c = getActor('P7');
+    const p5c = getActor('P5');
+    if (p7c && p7c.detail) {
+      if (p7c.detail.hscReformStatus === 'pending') {
+        concBannerItems.push({ tag: '[P7]', msg: 'HSC reform: <b>pending</b> — BUMN_DOMINATED flagging bisa berubah setelah OJK enforcement update.' });
+      }
+      if (p7c.detail.ipoPipeline && p7c.detail.ipoPipeline.length > 0) {
+        const tickers = p7c.detail.ipoPipeline.map(function(p) { return p.ticker + ' T-' + p.daysToIpo + 'd'; }).join(', ');
+        concBannerItems.push({ tag: '[P7]', msg: 'BUMN IPO pipeline: <b>' + tickers + '</b> — concentration hari ini akan berubah drastis post-dilution.' });
+      }
+    }
+    if (p5c && p5c.detail) {
+      const ev0 = (p5c.detail.upcomingEvents || [])[0];
+      if (ev0 && ev0.daysAway <= 21) {
+        concBannerItems.push({ tag: '[P5]', msg: ev0.name + ' T-' + ev0.daysAway + 'd — FOREIGN_BLOC figures akan bergeser secara mekanikal setelah rebalancing efektif.' });
+      }
+    }
+    const concBanner = renderStrategicBanner(concBannerItems);
+
     let rows = await fetch('/api/ownership/concentration?' + qs).then(r => r.json());
     if (filter) rows = rows.filter(r => r.flags.includes(filter));
     if (!rows?.length) { el.innerHTML = '<div class="empty">Tidak ada data.</div>'; return; }
@@ -5751,7 +6076,11 @@ async function loadConcentration() {
       return \`<span class="badge" style="background:\${m.color}22;color:\${m.color};margin-right:3px">\${m.label}</span>\`;
     }).join('');
 
-    el.innerHTML = \`<div class="card">
+    // IPO pipeline tickers for badge
+    const p7cRes = getActor('P7');
+    const ipoTickers = new Set((p7cRes && p7cRes.detail && p7cRes.detail.ipoPipeline || []).map(function(p) { return p.ticker; }));
+
+    el.innerHTML = concBanner + \`<div class="card">
       <div style="margin-bottom:8px;font-size:11px;color:var(--muted)">\${rows.length} emiten · sorted by HHI (Herfindahl-Hirschman Index)</div>
       <table>
         <tr>
@@ -5764,7 +6093,10 @@ async function loadConcentration() {
           <th>Flags</th>
         </tr>
         \${rows.slice(0,150).map(r => \`<tr>
-          <td style="font-weight:600;cursor:pointer;color:var(--accent)" onclick="document.getElementById('emiten-code').value='\${r.share_code}';switchTab('emiten');loadEmiten()">\${esc(r.share_code)}</td>
+          <td style="font-weight:600;cursor:pointer;color:var(--accent)" onclick="document.getElementById('emiten-code').value='\${r.share_code}';switchTab('emiten');loadEmiten()">
+            \${esc(r.share_code)}
+            \${ipoTickers.has(r.share_code) ? '<span style="background:rgba(219,109,40,.2);color:#db6d28;border-radius:3px;padding:0 4px;font-size:9px;font-weight:700" title="BUMN IPO pipeline — dilution expected">P7 IPO</span>' : ''}
+          </td>
           <td style="color:var(--muted);font-size:11px">\${esc(r.issuer_name)}</td>
           <td style="text-align:right;font-weight:600;color:\${r.hhi > 0.5 ? 'var(--red)' : r.hhi > 0.25 ? 'var(--orange)' : 'var(--muted)'}">\${r.hhi.toFixed(3)}</td>
           <td style="text-align:right">\${r.top1_pct.toFixed(1)}%</td>
@@ -5819,28 +6151,45 @@ async function loadWashScreener() {
   el.innerHTML = '<div class="empty">Loading…</div>';
   const minScore = parseInt(document.getElementById('wash-min-score').value || '15', 10);
   try {
+    await ensureSCtx();
+    const p5w = getActor('P5');
+    const p7w = getActor('P7');
+    const washBannerItems = [];
+    if (p5w && p5w.detail) {
+      const ev0 = (p5w.detail.upcomingEvents || [])[0];
+      if (ev0 && ev0.daysAway <= 21) washBannerItems.push({ tag: '[P5]', msg: ev0.name + ' T-' + ev0.daysAway + 'd — velocity flippers dalam ±7d dari ' + ev0.effectiveDate + ' = expected index-driven, bukan wash.' });
+    }
+    if (p7w && p7w.detail && (p7w.detail.danantaraStatus === 'deploying' || p7w.detail.danantaraStatus === 'deployed')) {
+      washBannerItems.push({ tag: '[P7]', msg: 'Danantara ' + p7w.detail.danantaraStatus + ' — COORD_ENTRY dari state entities (DANANTARA/TASPEN/ASABRI) = state-directed coordination, bukan manipulasi pasar.' });
+    }
+    const washBanner = renderStrategicBanner(washBannerItems);
+
     const rows = await fetch(\`/api/ownership/wash-screener?min_score=\${minScore}\`).then(r => r.json());
-    if (!rows.length) { el.innerHTML = '<div class="empty">No emiten above threshold</div>'; return; }
-    el.innerHTML = \`<table>
+    if (!rows.length) { el.innerHTML = washBanner + '<div class="empty">No emiten above threshold</div>'; return; }
+
+    const STATE_KW_W = ['ASABRI','DJS KETENAGAKERJAAN','TASPEN','DANANTARA','INDONESIA INVESTMENT AUTHORITY','LPI','INA '];
+
+    el.innerHTML = washBanner + \`<table>
       <thead><tr>
         <th>Code</th><th>Issuer</th><th>Score</th><th>Avg Churn%</th>
         <th>Flippers</th><th>Coord Months</th><th>Flags</th>
       </tr></thead>
       <tbody>
-      \${rows.map(r => \`<tr>
-        <td style="font-weight:600;cursor:pointer;color:var(--accent)" onclick="document.getElementById('emiten-code').value='\${esc(r.share_code)}';switchTab('emiten');loadEmiten()">\${esc(r.share_code)}</td>
-        <td>\${esc(r.issuer_name)}</td>
-        <td>
-          <div style="display:flex;align-items:center">
-            <div class="score-bar"><div class="score-bar-fill" style="width:\${r.wash_score}%;background:\${washScoreColor(r.wash_score)}"></div></div>
-            <b style="color:\${washScoreColor(r.wash_score)}">\${r.wash_score}</b>
-          </div>
-        </td>
-        <td>\${r.churn_rate.toFixed(1)}%</td>
-        <td>\${r.flip_count || '—'}</td>
-        <td>\${r.coord_count || '—'}</td>
-        <td>\${(r.flags||'').split(',').filter(Boolean).map(f => \`<span class="badge badge-\${f}">\${f.replace(/_/g,' ')}</span>\`).join(' ')}</td>
-      </tr>\`).join('')}
+      \${rows.map(function(r) {
+        var flags = (r.flags||'').split(',').filter(Boolean);
+        var flagHtml = flags.map(function(f) {
+          return '<span class="badge badge-' + f + '">' + f.replace(/_/g,' ') + '</span>';
+        }).join(' ');
+        return '<tr>'
+          + '<td style="font-weight:600;cursor:pointer;color:var(--accent)" onclick="document.getElementById(\'emiten-code\').value=\'' + esc(r.share_code) + '\';switchTab(\'emiten\');loadEmiten()">' + esc(r.share_code) + '</td>'
+          + '<td>' + esc(r.issuer_name) + '</td>'
+          + '<td><div style="display:flex;align-items:center"><div class="score-bar"><div class="score-bar-fill" style="width:' + r.wash_score + '%;background:' + washScoreColor(r.wash_score) + '"></div></div><b style="color:' + washScoreColor(r.wash_score) + '">' + r.wash_score + '</b></div></td>'
+          + '<td>' + r.churn_rate.toFixed(1) + '%</td>'
+          + '<td>' + (r.flip_count || '—') + '</td>'
+          + '<td>' + (r.coord_count || '—') + '</td>'
+          + '<td>' + flagHtml + '</td>'
+          + '</tr>';
+      }).join('')}
       </tbody>
     </table>\`;
   } catch (e) { el.innerHTML = \`<div class="empty">Error: \${e.message}</div>\`; }
@@ -5850,26 +6199,51 @@ async function loadFlippers() {
   const el = document.getElementById('flip-result');
   el.innerHTML = '<div class="empty">Loading…</div>';
   try {
+    await ensureSCtx();
+    const p5f = getActor('P5');
+    // Build set of {YYYY-MM} months near rebalancing dates (±1 month)
+    const rebalMonths = new Set();
+    if (p5f && p5f.detail && p5f.detail.upcomingEvents) {
+      p5f.detail.upcomingEvents.forEach(function(ev) {
+        if (ev.effectiveDate) {
+          rebalMonths.add(ev.effectiveDate.slice(0, 7));
+          // prev month
+          const d = new Date(ev.effectiveDate);
+          d.setMonth(d.getMonth() - 1);
+          rebalMonths.add(d.toISOString().slice(0, 7));
+        }
+      });
+    }
+
     const rows = await fetch('/api/ownership/flippers').then(r => r.json());
     if (!rows.length) { el.innerHTML = '<div class="empty">No velocity flippers found</div>'; return; }
     el.innerHTML = \`<table>
       <thead><tr>
         <th>Code</th><th>Issuer</th><th>Investor</th><th>Type</th>
-        <th>Entry</th><th>Exit</th><th>Pct%</th>
+        <th>Entry</th><th>Exit</th><th>Pct%</th><th>Context</th>
       </tr></thead>
       <tbody>
-      \${rows.map(r => \`<tr>
-        <td style="font-weight:600;cursor:pointer;color:var(--accent)" onclick="document.getElementById('emiten-code').value='\${esc(r.share_code)}';switchTab('emiten');loadEmiten()">\${esc(r.share_code)}</td>
-        <td style="color:var(--muted)">\${esc(r.issuer_name)}</td>
-        <td style="cursor:pointer;color:var(--accent)" data-inv="\${esc(r.investor_name)}" onclick="gotoInvestor(this.dataset.inv)">\${esc(r.investor_name)}</td>
-        <td>\${typeChip(r.investor_type)}</td>
-        <td style="font-size:11px">\${r.entry_date.slice(0,7)}</td>
-        <td style="font-size:11px;color:var(--red)">\${r.exit_date.slice(0,7)}</td>
-        <td style="font-weight:600">\${r.pct_peak.toFixed(2)}%</td>
-      </tr>\`).join('')}
+      \${rows.map(function(r) {
+        var entryM = r.entry_date.slice(0,7);
+        var exitM  = r.exit_date.slice(0,7);
+        var isRebal = rebalMonths.has(entryM) || rebalMonths.has(exitM);
+        var ctxBadge = isRebal
+          ? '<span style="background:rgba(219,109,40,.2);color:#db6d28;border-radius:3px;padding:0 4px;font-size:9px;font-weight:700" title="Near index rebalancing — may be passive fund adjustment">P5 rebal</span>'
+          : '';
+        return '<tr>'
+          + '<td style="font-weight:600;cursor:pointer;color:var(--accent)" onclick="document.getElementById(\'emiten-code\').value=\'' + esc(r.share_code) + '\';switchTab(\'emiten\');loadEmiten()">' + esc(r.share_code) + '</td>'
+          + '<td style="color:var(--muted)">' + esc(r.issuer_name) + '</td>'
+          + '<td style="cursor:pointer;color:var(--accent)" data-inv="' + esc(r.investor_name) + '" onclick="gotoInvestor(this.dataset.inv)">' + esc(r.investor_name) + '</td>'
+          + '<td>' + typeChip(r.investor_type) + '</td>'
+          + '<td style="font-size:11px">' + entryM + '</td>'
+          + '<td style="font-size:11px;color:var(--red)">' + exitM + '</td>'
+          + '<td style="font-weight:600">' + r.pct_peak.toFixed(2) + '%</td>'
+          + '<td>' + ctxBadge + '</td>'
+          + '</tr>';
+      }).join('')}
       </tbody>
     </table>
-    <div style="margin-top:8px;font-size:11px;color:var(--muted)">\${rows.length} flip events across \${new Set(rows.map(r=>r.share_code)).size} emiten</div>\`;
+    <div style="margin-top:8px;font-size:11px;color:var(--muted)">\${rows.length} flip events across \${new Set(rows.map(r=>r.share_code)).size} emiten · <span style="color:#db6d28">P5 rebal</span> = entry/exit month aligns with index rebalancing calendar</div>\`;
   } catch (e) { el.innerHTML = \`<div class="empty">Error: \${e.message}</div>\`; }
 }
 

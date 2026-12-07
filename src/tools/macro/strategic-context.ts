@@ -75,6 +75,9 @@ export interface StrategicActorSummary {
   scoreAdj: number;
   cap: number;
   status: string;
+  // Structured per-P-module detail for /pv accordion + /ownership overlays.
+  // Consumed as plain JSON in browser JS — no TypeScript in script blocks.
+  detail?: Record<string, unknown>;
 }
 
 export interface StrategicContext {
@@ -221,6 +224,20 @@ export async function computeStrategicContext(): Promise<StrategicContext> {
       scoreAdj: govStructure.scoreAdj,
       cap: 75,
       status: `Pres: ${govStructure.presidentStatus} | VP: ${govStructure.vpStatus} | ${govStructure.successionPath}`,
+      detail: {
+        presidentStatus: govStructure.presidentStatus,
+        vpStatus: govStructure.vpStatus,
+        daysSinceVPVacant: govStructure.daysSinceVPVacant,
+        successionPath: govStructure.successionPath,
+        caretakerMode: govStructure.caretakerMode,
+        mprElectionDeadline: govStructure.mprElectionDeadline,
+        daysInMprWindow: govStructure.daysInMprWindow,
+        menkeu: govStructure.menkeu,
+        menkopolhukam: govStructure.menkopolhukam,
+        menkoperekonomian: govStructure.menkoperekonomian,
+        bpiDanantaraChief: govStructure.bpiDanantaraChief,
+        scoreBreakdown: govStructure.scoreBreakdown,
+      },
     },
     {
       actor: 'Rating Agencies',
@@ -229,6 +246,17 @@ export async function computeStrategicContext(): Promise<StrategicContext> {
       scoreAdj: ratingAgency.scoreAdj,
       cap: 20,
       status: `Fitch ${ratingAgency.fitch.rating}/${ratingAgency.fitch.outlook} S&P ${ratingAgency.sp.rating}/${ratingAgency.sp.outlook} Moody's ${ratingAgency.moodys.rating}/${ratingAgency.moodys.outlook} | lag ${ratingAgency.lagModel.notchLag}n`,
+      detail: {
+        agencies: [
+          { name: 'Fitch',    rating: ratingAgency.fitch.rating,   outlook: ratingAgency.fitch.outlook,   nextReview: ratingAgency.fitch.nextEstimatedReview,   numericScore: ratingAgency.fitch.numericScore },
+          { name: 'S&P',      rating: ratingAgency.sp.rating,      outlook: ratingAgency.sp.outlook,      nextReview: ratingAgency.sp.nextEstimatedReview,      numericScore: ratingAgency.sp.numericScore },
+          { name: "Moody's",  rating: ratingAgency.moodys.rating,  outlook: ratingAgency.moodys.outlook,  nextReview: ratingAgency.moodys.nextEstimatedReview,  numericScore: ratingAgency.moodys.numericScore },
+        ],
+        lagNotch: ratingAgency.lagModel.notchLag,
+        lagCategory: ratingAgency.lagModel.lagCategory,
+        dimRiskEstimate: ratingAgency.lagModel.dimRiskEstimate,
+        cdsLevel,
+      },
     },
     {
       actor: 'OPEC+ Calendar',
@@ -237,6 +265,17 @@ export async function computeStrategicContext(): Promise<StrategicContext> {
       scoreAdj: opec.scoreAdj,
       cap: 10,
       status: `Last: ${opec.lastDecision ?? 'n/a'} | Next: ${opec.nextMeetingDate ?? 'n/a'} | Brent vs floor: ${opec.brentVsBreakeven !== null ? (opec.brentVsBreakeven >= 0 ? '+' : '') + opec.brentVsBreakeven.toFixed(1) : 'n/a'}`,
+      detail: {
+        brentPrice,
+        saudiBreakeven: parseFloat(process.env['SAUDI_BREAKEVEN_USD'] ?? '85'),
+        brentVsBreakeven: opec.brentVsBreakeven,
+        gameState: opec.gameState,
+        russiaCheatSignal: opec.russiaCheatSignal,
+        lastDecision: opec.lastDecision,
+        lastDecisionDate: opec.lastDecisionDate,
+        nextMeetingDate: opec.nextMeetingDate,
+        activeCutsMbpd: opec.activeCutsMbpd,
+      },
     },
     {
       actor: 'IMF Article IV',
@@ -245,6 +284,15 @@ export async function computeStrategicContext(): Promise<StrategicContext> {
       scoreAdj: imfArticleIv.scoreAdjM2 + imfArticleIv.scoreAdjM10,
       cap: 22,
       status: `${imfArticleIv.fiscalAssessment.toUpperCase()} | GDP ${imfArticleIv.gdpGrowthForecast ?? 'n/a'}% | FCL: ${imfArticleIv.fclRequested ? 'requested' : imfArticleIv.fclEligible ? 'eligible/not-requested' : 'ineligible'}`,
+      detail: {
+        fiscalAssessment: imfArticleIv.fiscalAssessment,
+        gdpForecast: imfArticleIv.gdpGrowthForecast,
+        gdpApbnTarget: 5.4,
+        fclEligible: imfArticleIv.fclEligible,
+        fclRequested: imfArticleIv.fclRequested,
+        nextConsultDate: imfArticleIv.nextConsultDate,
+        daysToNextConsult: imfArticleIv.daysToNextConsult,
+      },
     },
     {
       actor: 'Index Events',
@@ -255,6 +303,24 @@ export async function computeStrategicContext(): Promise<StrategicContext> {
       status: indexEvents.upcomingEvents.length > 0
         ? `${indexEvents.upcomingEvents[0].name} T-${indexEvents.upcomingEvents[0].daysAway}d`
         : 'No events ≤180d',
+      detail: {
+        upcomingEvents: indexEvents.upcomingEvents.map(e => ({
+          name: e.name, effectiveDate: e.effectiveDate,
+          daysAway: e.daysAway, estimatedOutflowUsdBn: e.estimatedOutflowUsdBn,
+        })),
+        watchTickers: indexEvents.watchTickers,
+        lq45Removals: indexEvents.lq45Removals,
+        ftseRemovals: indexEvents.ftseRemovals,
+        msciRemovals: indexEvents.msciRemovals,
+        msciReformConditions: {
+          ojkBoard:      process.env['MSCI_REFORM_OJK_BOARD']       ?? 'pending',
+          investorComms: process.env['MSCI_REFORM_INVESTOR_COMMS']  ?? 'pending',
+          hscRules:      process.env['MSCI_REFORM_HSC_RULES']       ?? 'pending',
+          lq45:          process.env['MSCI_REFORM_LQ45']            ?? 'pending',
+          criminal:      process.env['MSCI_REFORM_CRIMINAL']        ?? 'pending',
+        },
+        msciClassificationStatus: process.env['MSCI_CLASSIFICATION_STATUS'] ?? 'downgrade_risk',
+      },
     },
     {
       actor: 'Major Events',
@@ -265,6 +331,16 @@ export async function computeStrategicContext(): Promise<StrategicContext> {
       status: majorEvents.nextEvent
         ? `Next: ${majorEvents.nextEvent.name} T-${majorEvents.nextEvent.daysAway}d`
         : 'No events ≤180d',
+      detail: {
+        events: majorEvents.events.slice(0, 4).map(e => ({
+          name: e.name, date: e.date, daysAway: e.daysAway, significance: e.significance,
+        })),
+        nextEvent: majorEvents.nextEvent ? {
+          name: majorEvents.nextEvent.name,
+          date: majorEvents.nextEvent.date,
+          daysAway: majorEvents.nextEvent.daysAway,
+        } : null,
+      },
     },
     {
       actor: 'BUMN / Danantara / HSC',
@@ -273,6 +349,16 @@ export async function computeStrategicContext(): Promise<StrategicContext> {
       scoreAdj: bumnPrivatization.scoreAdjM5,
       cap: 8,
       status: `HSC: ${bumnPrivatization.hscReformStatus} | Danantara offshore: $${bumnPrivatization.danantara.offshoreAumUsdBn?.toFixed(1) ?? '0'}B | IPO pipeline: ${bumnPrivatization.ipoPipeline.length} items`,
+      detail: {
+        hscReformStatus: bumnPrivatization.hscReformStatus,
+        danantaraStatus: bumnPrivatization.danantara.deploymentStatus,
+        offshoreAum: bumnPrivatization.danantara.offshoreAumUsdBn,
+        announcedDate: bumnPrivatization.danantara.announcedDate,
+        ipoPipeline: bumnPrivatization.ipoPipeline.map(p => ({
+          ticker: p.ticker, date: p.targetDate, daysToIpo: p.daysToIpo,
+          sizeUsdBn: p.estimatedSizeUsdBn ?? null,
+        })),
+      },
     },
   ];
 

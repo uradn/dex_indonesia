@@ -49,6 +49,9 @@ export interface GovernmentStructure {
   caretakerMode: boolean;
   mprElectionDeadline: string | null;
   daysInMprWindow: number | null;
+  // Vacancy clock — days since position became vacant (null if not vacant or no date available)
+  // Pattern: VP_VACANCY_DATE env → daysSinceVPVacant. Add *_VACANCY_DATE env for each official.
+  daysSinceVPVacant: number | null;
 
   // Key ministries → Dexter module linkages
   menkeu: string;               // → M10 Fiscal (APBN direct)
@@ -122,6 +125,21 @@ export function computeGovernmentStructure(): GovernmentStructure {
     }
   }
 
+  // ── VP vacancy clock ─────────────────────────────────────────────────────────
+  // VP_VACANCY_DATE env: ISO date when VP seat became vacant.
+  // Default '2026-11-12' = Gibran Rakabuming Raka resignation effective date.
+  // Pattern extends to any official: add *_VACANCY_DATE env when status becomes vacant/resigned.
+  const vpVacancyDate: string | null =
+    process.env.VP_VACANCY_DATE ??
+    (vpStatus !== 'active' ? '2026-11-12' : null);
+
+  let daysSinceVPVacant: number | null = null;
+  if (vpStatus !== 'active' && vpVacancyDate) {
+    daysSinceVPVacant = Math.max(0, Math.floor(
+      (new Date(today).getTime() - new Date(vpVacancyDate).getTime()) / 86_400_000
+    ));
+  }
+
   // ── Days in MPR window ───────────────────────────────────────────────────────
   let daysInMprWindow: number | null = null;
   if (caretakerMode && mprElectionDeadline) {
@@ -145,7 +163,8 @@ export function computeGovernmentStructure(): GovernmentStructure {
   // ── Flags ────────────────────────────────────────────────────────────────────
   if (vpStatus === 'resigned') {
     flags.push(
-      `VP VACANT (resigned): Gibran Rakabuming Raka mundur Nov 2026 — kursi Wapres kosong. ` +
+      `VP VACANT (resigned): Gibran Rakabuming Raka mundur ${vpVacancyDate ?? 'Nov 2026'} — ` +
+      `${daysSinceVPVacant !== null ? `${daysSinceVPVacant} hari kursi kosong. ` : ''}` +
       `UUD 1945 Pasal 8: jika Presiden juga berhalangan → Pasal 8 ayat 3 tripartite caretaker aktif. ` +
       `[Acemoglu-Robinson: principal-agent breakdown top executive = legitimacy crisis, faster than BI gov vacancy. +${vpVacant} score]`
     );
@@ -207,6 +226,7 @@ export function computeGovernmentStructure(): GovernmentStructure {
     caretakerMode,
     mprElectionDeadline,
     daysInMprWindow,
+    daysSinceVPVacant,
     menkeu,
     menkopolhukam,
     menkoperekonomian,

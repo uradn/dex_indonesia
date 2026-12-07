@@ -39,9 +39,11 @@
  * Env vars (all optional, env always wins):
  *   MSCI_NEXT_REBALANCING_DATE      ISO date of next quarterly rebalancing effective date
  *   MSCI_NEXT_REBALANCING_AUM_USD_BN  estimated passive outflow from next rebalancing ($bn)
+ *   MSCI_REMOVAL_TICKERS            comma-separated tickers removed from MSCI index (e.g. "BRPT,BRMS")
  *   LQ45_NEXT_REBALANCING_DATE      ISO date of next LQ45 reconstitution effective date
  *   LQ45_REMOVAL_TICKERS            comma-separated tickers announced for removal (e.g. "GOTO,BUKA")
  *   FTSE_NEXT_REBALANCING_DATE      ISO date of next FTSE EM reconstitution
+ *   FTSE_REMOVAL_TICKERS            comma-separated tickers removed from FTSE EM (e.g. "MDKA,TINS")
  */
 
 export interface IndexRebalancingEvent {
@@ -58,6 +60,11 @@ export interface IndexEventStructure {
   ftseNextRebalancing: IndexRebalancingEvent | null;
   // Upcoming events sorted by date
   upcomingEvents: IndexRebalancingEvent[];
+  // Removal ticker watch sets (for /ownership overlay)
+  lq45Removals: string[];
+  ftseRemovals: string[];
+  msciRemovals: string[];
+  watchTickers: string[];  // union of all removal tickers across all 3 indices
   // M5 score supplement
   scoreAdj: number;
   flags: string[];
@@ -137,6 +144,13 @@ export function computeIndexEventStructure(): IndexEventStructure {
   const lq45Removals = process.env['LQ45_REMOVAL_TICKERS']
     ? process.env['LQ45_REMOVAL_TICKERS'].split(',').map(t => t.trim()).filter(Boolean)
     : [];
+  const ftseRemovals = process.env['FTSE_REMOVAL_TICKERS']
+    ? process.env['FTSE_REMOVAL_TICKERS'].split(',').map(t => t.trim()).filter(Boolean)
+    : [];
+  const msciRemovals = process.env['MSCI_REMOVAL_TICKERS']
+    ? process.env['MSCI_REMOVAL_TICKERS'].split(',').map(t => t.trim()).filter(Boolean)
+    : [];
+  const watchTickers = [...new Set([...lq45Removals, ...ftseRemovals, ...msciRemovals])];
 
   const lq45NextRebalancing: IndexRebalancingEvent = {
     name: lq45Inferred.label,
@@ -212,11 +226,29 @@ export function computeIndexEventStructure(): IndexEventStructure {
     );
   }
 
+  if (ftseRemovals.length > 0 && ftseNextRebalancing.daysAway <= 30) {
+    flags.push(
+      `FTSE REMOVAL TICKERS: ${ftseRemovals.join(', ')} — passive forced sell at rebalancing. ` +
+      `Cross-ref /ownership Anomalies: delta changes on these tickers ≤T+7d = expected mechanical outflow, not stress signal.`
+    );
+  }
+
+  if (msciRemovals.length > 0) {
+    flags.push(
+      `MSCI REMOVAL TICKERS: ${msciRemovals.join(', ')} — foreign passive exit on these tickers expected. ` +
+      `Cross-ref /ownership Anomalies: anomalies on removal tickers = expected, not unexpected stress.`
+    );
+  }
+
   return {
     msciNextRebalancing,
     lq45NextRebalancing,
     ftseNextRebalancing,
     upcomingEvents,
+    lq45Removals,
+    ftseRemovals,
+    msciRemovals,
+    watchTickers,
     scoreAdj,
     flags,
   };
