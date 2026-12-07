@@ -66,6 +66,8 @@ bun scripts/dashboard.ts                  # start dashboard server (port 6080)
 #   GET /          → main dashboard — all 13 module panels, charts, SCD gauge
 #   GET /rr        → R&R / G-G framework page — Greenspan-Guidotti + 7 R&R live signals
 #   GET /bs        → Big Short Thesis page — Burry-mode contrarian tracker
+#   GET /pv        → Persona VI Strategic Actor Registry — P1-P7 focal point calendar + score table
+#   GET /api/strategic-context → computeStrategicContext() JSON (all 7 P-modules unified)
 #     Panels: divergence scanner (5 ranked gaps), trigger monitor (live ARMED/TRIGGERED),
 #     transmission chain (7 nodes colored by module stress), timeline T+0/3/6/12,
 #     kill switch status, market expression table, EV calculator, historical analog,
@@ -145,6 +147,22 @@ Dexter = CLI autonomous finance research agent. Runtime **Bun**. UI use `@marioz
 **Full ref: [`docs/MACRO.md`](docs/MACRO.md)** — read for 13-module specs, sources, thresholds, SCD weights, R&R framework map, APBN 2026 constants, Regime + Threshold Monitor.
 
 Quick map: M1 BoP · M2 Sovereign Risk · M3 FX Defense · M4 Commodity · M5 Foreign Flow · M6 Narrative Divergence · M7 ASEAN RV · M8 Banking · M9 Market Stress · M10 Fiscal · M11 Domestic Pressure · M12 Political Risk · M13 ULN. **Silent Crisis Detector** (`silent_crisis_detector`) aggregates 13, weights sum 1.00 (fx_defense 0.16 heaviest). Top: `src/tools/macro/{module}-engine.ts`, registered in `registry.ts`.
+
+**Persona VI Strategic Actor Registry (P1–P7)** — `src/tools/macro/strategic-context.ts`
+
+Game-theoretic layer tracking strategic actors on predictable calendars. Each P-module injects a `scoreAdj` into the relevant macro module + emits Persona VI flags. Morris-Shin amplifier: approaching calendar event = investor re-coordination focal point.
+
+| P | Actor | Feeds | File | Score Cap |
+|---|-------|-------|------|-----------|
+| P1 | Government Structure (UUD 1945 Pasal 8 succession) | M12 | `government-structure-monitor.ts` | +75 |
+| P2 | Rating Agencies (Fitch/S&P/Moody's lag model + DIM) | M2 | `rating-agency-monitor.ts` | +20 |
+| P3 | OPEC+ Calendar (Saudi floor + Russia Cournot) | M4 | `opec-meeting-calendar.ts` | +10 |
+| P4 | IMF Article IV (upstream sovereign signal + FCL game) | M2+M10 | `imf-article-iv-monitor.ts` | +12/+10 |
+| P5 | Index Events (MSCI quarterly / LQ45 / FTSE EM) | M5 | `index-event-calendar.ts` | +5 |
+| P6 | Major Event Calendar (Davos/G7/JH/IMF Annual/G20/ASEAN) | M12 | `major-event-calendar.ts` | +8 |
+| P7 | BUMN/Danantara offshore + HSC reform | M5+M6 | `bumn-privatization-monitor.ts` | +8/+6 |
+
+`computeStrategicContext()` — unified async entry point; calls P2 async (CDS from DB), rest sync. LLM tool: `persona_vi_strategic_context` (registered in `registry.ts`, `concurrencySafe: true`). `morning-check.ts` runs Persona VI section after Morris-Shin alert (after 13 modules complete so DB has fresh CDS/Brent). Convergence risk: `low/moderate/elevated/critical` based on active P-module count (3+ = elevated).
 
 **APBN 2026 macro constants** — 3-layer architecture (UU → Lapsem → Realisasi):
 
@@ -330,6 +348,65 @@ FLARESOLVERR_URL               # e.g. http://localhost:8191 — enables fetchVia
 # IDX Cloudflare bypass alternative (no Docker): pip install curl_cffi → python3 with chrome131 profile
 # Used by idx.ts fetchIdxForeignFlowDirect() Path C. Verified bypass profile: chrome131 (Nov 2026).
 # GetStockSummary: sums ForeignBuy×Close per stock (Regular board only). Non-regular aggregate (GetForeignSummary) = 503.
+
+# ── Persona VI Strategic Actor Registry (P1–P7) ──────────────────────────────
+# Full docs in env.example. All optional — calendar inferred from defaults.
+# Env always wins. Update immediately when each actor makes a material announcement.
+
+# P1 Government Structure Monitor (M12 → +10/+20/+25/+75 max)
+PRESIDENT_STATUS           # active | vacant | acting (default: active)
+VP_STATUS                  # active | vacant | resigned (Gibran mundur Nov 2026 → resigned)
+CARETAKER_MODE             # true activates tripartite scoring (+25 M12)
+MENKEU_NAME                # → M10; default: Suahasil Nazara
+BPI_DANANTARA_CHIEF        # → M5/M6 DIM offshore; default: Rosan Roeslani
+
+# P2 Rating Agency Monitor (M2 → cap +20) — update immediately on any rating action
+FITCH_SOVEREIGN_RATING     # e.g. BBB | BBB- | BB+
+FITCH_SOVEREIGN_OUTLOOK    # stable | negative | watch_negative | watch_positive | positive
+FITCH_LAST_ACTION_DATE     # ISO date; default 2026-04-16; Fitch reviews Apr/Oct
+SP_SOVEREIGN_RATING        # S&P Indonesia sovereign (note: SP_ prefix not S_P_)
+SP_SOVEREIGN_OUTLOOK       # default: stable; S&P reviews May/Nov
+SP_LAST_ACTION_DATE        # default 2026-05-21
+MOODYS_SOVEREIGN_RATING    # Moody's scale (Baa2 ≈ BBB); auto-normalized internally
+MOODYS_SOVEREIGN_OUTLOOK   # default: stable; Moody's reviews Jan/Jul
+MOODYS_LAST_ACTION_DATE    # default 2026-07-15
+
+# P3 OPEC+ Meeting Calendar (M4 → cap +10, floor −5)
+OPEC_NEXT_MEETING_DATE     # ISO date; default 2027-06-02
+OPEC_LAST_DECISION         # hold | cut | hike | extraordinary; default: hold
+OPEC_LAST_DECISION_DATE    # default 2026-12-05
+OPEC_CUTS_ACTIVE_MBPD      # active voluntary cuts vs Oct 2022 baseline; default 3.66
+SAUDI_BREAKEVEN_USD        # Saudi fiscal spending breakeven USD/bbl; default 85
+RUSSIA_CHEATING_SIGNAL     # true when tanker/satellite data confirm overproduction
+
+# P4 IMF Article IV Monitor (M2 cap +12 + M10 cap +10)
+IMF_ARTICLE4_LAST_REPORT_DATE   # default 2026-04-10
+IMF_ARTICLE4_FISCAL_ASSESSMENT  # favorable | neutral | concerned | critical; default: neutral
+IMF_ARTICLE4_GDP_FORECAST       # IMF GDP growth forecast %; default 5.1
+IMF_FCL_ELIGIBLE                # true (Indonesia historically eligible)
+IMF_FCL_REQUESTED               # false (distress signal if set true)
+
+# P5 Index Event Calendar (M5 → cap +5) — update when IDX/MSCI formally announces
+MSCI_NEXT_REBALANCING_DATE      # ISO date of next MSCI quarterly effective date
+MSCI_NEXT_REBALANCING_AUM_USD_BN # est. passive outflow ($bn); set when MSCI announces
+LQ45_NEXT_REBALANCING_DATE      # IDX LQ45 reconstitution effective date
+LQ45_REMOVAL_TICKERS            # comma-separated tickers (e.g. GOTO,BUKA)
+FTSE_NEXT_REBALANCING_DATE      # FTSE EM semi-annual reconstitution effective date
+
+# P6 Major Event Calendar (M12 → cap +8) — calendar inferred; override when schedule confirmed
+DAVOS_NEXT_DATE            # Davos/WEF Annual Meeting start; default ~Jan 20
+G7_NEXT_SUMMIT_DATE        # G7 Leaders Summit; default ~Jun 8
+JACKSON_HOLE_NEXT_DATE     # Jackson Hole Symposium; default ~Aug 21
+IMF_WB_ANNUAL_DATE         # IMF/WB Annual Meetings; default ~Oct 13
+G20_NEXT_SUMMIT_DATE       # G20 Leaders Summit; default ~Nov 18
+ASEAN_NEXT_SUMMIT_DATE     # Next ASEAN Summit (nearest)
+
+# P7 BUMN / Danantara / HSC Reform (M5 cap +8 + M6 divergence check)
+DANANTARA_OFFSHORE_AUM_USD_BN  # $bn deployed offshore; update when Rosan announces
+DANANTARA_OFFSHORE_DATE        # ISO date of latest offshore commitment
+DANANTARA_DEPLOYMENT_STATUS    # announced | deploying | deployed | unknown
+BUMN_IPO_PIPELINE              # TICKER:YYYY-MM-DD:sizeUsdBn,... (e.g. BBNI:2027-03-15:2.0)
+# MSCI_REFORM_HSC_RULES already above (P7 reads that existing env var)
 
 # Brent ICP threshold alert — crontab every 4h, macOS notification + flag file
 BRENT_ALERT_THRESHOLD      # USD/bbl — default 99 (warn $1 before Bahlil $100 commitment breaks)
