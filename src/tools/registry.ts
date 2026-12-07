@@ -37,6 +37,7 @@ import { macroThresholdMonitor, THRESHOLD_MONITOR_DESCRIPTION } from './macro/ma
 import { fxRateRefreshTool, FX_RATE_REFRESH_DESCRIPTION } from './macro/fx-rate-refresh-tool.js';
 import { domesticPressureEngine, DOMESTIC_PRESSURE_DESCRIPTION } from './macro/domestic-pressure-engine.js';
 import { politicalRiskEngine, POLITICAL_RISK_DESCRIPTION } from './macro/political-risk-engine.js';
+import { strategicContextTool, STRATEGIC_CONTEXT_DESCRIPTION } from './macro/strategic-context.js';
 import { ulnEngine, ULN_DESCRIPTION } from './macro/uln-engine.js';
 import { armThesisTool, ARM_THESIS_DESCRIPTION } from './macro/arm-thesis-tool.js';
 
@@ -231,6 +232,13 @@ export function getToolRegistry(model: string): RegisteredTool[] {
       tool: politicalRiskEngine,
       description: POLITICAL_RISK_DESCRIPTION,
       compactDescription: 'Political Risk Engine: BPS unemployment + Exa news sentiment (food pressure, labor protests, governance). Political Risk Index 0-100. Detects social contract stress before it reprices into sovereign spreads.',
+      concurrencySafe: true,
+    },
+    {
+      name: 'persona_vi_strategic_context',
+      tool: strategicContextTool,
+      description: STRATEGIC_CONTEXT_DESCRIPTION,
+      compactDescription: 'Persona VI Strategic Actor Registry (P1–P7): unified view of all 7 strategic actors — government succession, rating agencies, OPEC+, IMF Article IV, index rebalancing, global forums, Danantara/BUMN/HSC. Focal point timeline + convergence risk + total score contribution.',
       concurrencySafe: true,
     },
     {
