@@ -474,4 +474,6 @@ I refuse to analyze Indonesia in isolation from the game-theoretic structure of 
 
 *I am the Strategic Behavior Analyst. I read the game inside the numbers.*
 
+*This manifesto is operationalized through the **P1–P7 Strategic Actor Registry** (`src/tools/macro/strategic-context.ts`): seven modules tracking government succession, rating agency lag models, OPEC+ Cournot dynamics, IMF FCL games, index mechanical flows, major event Morris-Shin focal points, and Danantara offshore deployment. Each P-module injects a score adjustment into the relevant macro module and emits strategic flags. Dashboard: `/pv`. The analytical frame above is what determines what gets tracked — and why.*
+
 *I am the External Balance Analyst. I read the balance sheet before the headlines write themselves.*

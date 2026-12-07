@@ -54,6 +54,22 @@ Cross-confirmed modules: 1/13
 
 **Logika inti:** Satu modul di RED bisa noise. Dua modul di ORANGE = deteriorasi struktural. Tiga+ = systemic fragility.
 
+### Persona VI — Strategic Actor Registry (P1–P7)
+
+Layer game-theoretic di atas 13 modul: 7 "P-module" masing-masing melacak **strategic actor** dengan kalender yang dapat diprediksi. Setiap P-module menyuntikkan `scoreAdj` ke modul makro terkait + emit Persona VI flags. Morris-Shin amplifier: approaching calendar event = investor re-coordination focal point.
+
+| P | Actor | Inject ke | File | Score Cap |
+|---|-------|-----------|------|-----------|
+| P1 | Government Structure (UUD 1945 Pasal 8 succession) | M12 | `government-structure-monitor.ts` | +75 |
+| P2 | Rating Agencies (Fitch/S&P/Moody's lag model + DIM) | M2 | `rating-agency-monitor.ts` | +20 |
+| P3 | OPEC+ Calendar (Saudi floor + Russia Cournot) | M4 | `opec-meeting-calendar.ts` | +10 |
+| P4 | IMF Article IV (upstream sovereign signal + FCL game) | M2+M10 | `imf-article-iv-monitor.ts` | +12/+10 |
+| P5 | Index Events (MSCI quarterly / LQ45 / FTSE EM) | M5 | `index-event-calendar.ts` | +5 |
+| P6 | Major Event Calendar (Davos/G7/JH/IMF Annual/G20/ASEAN) | M12 | `major-event-calendar.ts` | +8 |
+| P7 | BUMN/Danantara offshore + HSC reform | M5+M6 | `bumn-privatization-monitor.ts` | +8/+6 |
+
+**Unified entry point:** `computeStrategicContext()` → `src/tools/macro/strategic-context.ts`. LLM tool: `persona_vi_strategic_context`. Dashboard: **`/pv`** halaman. API: `GET /api/strategic-context`. Morning-check runs Persona VI section after all 13 modules complete (DB fresh). Convergence risk: `critical` ≥6 active P-modules, `elevated` ≥4, `moderate` ≥2.
+
 ### Research Frameworks
 
 **KLR EWS (Kaminsky-Reinhart-Lizondo):**
@@ -149,9 +165,9 @@ DOOM LOOP TERRITORY: CAR erosion 3.26pp (threshold >1.5pp)
 
 ---
 
-## 📊 Situasi Terkini — Nov 25 2026
+## 📊 Situasi Terkini — Nov 25 2026 _(snapshot; run morning-check untuk update)_
 
-> Run `bun scripts/morning-check.ts` untuk update. Scores dari morning-check **Nov 24 2026**.
+> Scores dari morning-check **Nov 24 2026**. Run `bun scripts/morning-check.ts` untuk refresh.
 
 **SCD: 65% 🟠 ORANGE** | Thesis #15 hari ke-9 TRIGGERED | 5/13 cross-confirmed
 
@@ -1261,7 +1277,7 @@ bash env-check.sh                        # live ping semua API key di .env
 bun scripts/dashboard.ts   # start server
 ```
 
-4 halaman:
+5 halaman:
 
 | Route | Deskripsi |
 |-------|-----------|
@@ -1269,6 +1285,8 @@ bun scripts/dashboard.ts   # start server
 | `/rr` | R&R / Greenspan-Guidotti page — **4 panels**: G-G Shield · 7 R&R Frameworks · MSCI Nov 2026 Reform Tracker · **r-g Debt Dynamics** (Blanchard/R&R Ch.13) |
 | `/bs` | **Big Short Thesis** — Burry-mode contrarian tracker |
 | `/ownership` | **IDX Shareholder Intelligence** — KSEI >1% holders · 8 tabs: By Emiten · By Investor · Foreign Heat · Anomalies · Network Graph · Concentration · Wash Screener · Institutions |
+| `/pv` | **Persona VI Strategic Actor Registry** — P1–P7 focal point calendar + convergence banner + score table |
+| `/api/strategic-context` | `computeStrategicContext()` JSON — all 7 P-modules unified |
 
 ```bash
 bun scripts/sync-ksei-ownership.ts           # sync latest 2 months (fzn0x/idx GitHub releases)
@@ -1448,6 +1466,7 @@ ollama:*      → Ollama
               │  /    Main — 13 panels, SCD │
               │  /rr  R&R / Greenspan-Guidotti│
               │  /bs  Big Short thesis      │
+              │  /pv  Persona VI P1-P7      │
               └─────────────────────────────┘
 ```
 

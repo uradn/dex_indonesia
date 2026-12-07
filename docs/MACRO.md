@@ -118,3 +118,35 @@ No APBN-P (UU baru) untuk 2026. Lapsem = mekanisme penyesuaian operasional via L
 **Macro Threshold Monitor** (`macro_threshold_monitor` tool, `macro-threshold-monitor.ts`): Fast fixed-threshold tripwire — no LLM call, no full engine runs. Fetches live spots (USDIDR, VIX, DXY, Brent, EIDO) and checks against static breach thresholds (VIX ≥35/45, DXY ≥108/112, Brent ±20% vs APBN $70, USDIDR daily move %). Returns breach list or "all clear" in seconds. Designed for intraday cron pre-screening before invoking `silent_crisis_detector`.
 
 **Adding new modules:** create `src/tools/macro/{module}-engine.ts`, register in `registry.ts`, optionally add `src/skills/macro/{module}/SKILL.md`.
+
+---
+
+## Persona VI — Strategic Actor Registry (P1–P7)
+
+Game-theoretic layer on top of M1–M13. Each P-module tracks a **strategic actor** with predictable calendars. P-modules inject `scoreAdj` into the relevant macro module + emit Persona VI flags. Morris-Shin amplifier: approaching calendar event = investor re-coordination focal point.
+
+**Unified entry point:** `src/tools/macro/strategic-context.ts` → `computeStrategicContext(): Promise<StrategicContext>`. LLM tool: `persona_vi_strategic_context` (registered `concurrencySafe: true`). `morning-check.ts` runs Persona VI after all 13 modules complete (ensures DB has fresh CDS/Brent for P2 async lookup). Dashboard: `/pv` page; API: `GET /api/strategic-context`.
+
+| P | Actor | Feeds | File | Score Cap | Notes |
+|---|-------|-------|------|-----------|-------|
+| P1 | Government Structure (UUD 1945 Pasal 8 succession) | M12 | `government-structure-monitor.ts` | +75 | Sync; VP_STATUS=resigned → +10; caretaker → +25 |
+| P2 | Rating Agencies (Fitch/S&P/Moody's lag model + DIM) | M2 | `rating-agency-monitor.ts` | +20 | **Async** — reads CDS from DB; DIM (Downgrade Imminent) auto-estimated when CDS ≥120bps |
+| P3 | OPEC+ Calendar (Saudi floor + Russia Cournot game) | M4 | `opec-meeting-calendar.ts` | +10 | Sync; OPEC_LAST_DECISION: cut +5, hike −5, punishment cut −8 |
+| P4 | IMF Article IV (upstream sovereign signal + FCL game) | M2+M10 | `imf-article-iv-monitor.ts` | +12/+10 | Sync; FCL_REQUESTED=true = distress signal |
+| P5 | Index Events (MSCI quarterly / LQ45 / FTSE EM) | M5 | `index-event-calendar.ts` | +5 | Sync; MSCI <14d +3 / outflow ≥$0.5B +2 / LQ45 removal +2 |
+| P6 | Major Event Calendar (Davos/G7/JH/IMF Annual/G20/ASEAN) | M12 | `major-event-calendar.ts` | +8 | Sync; ≤7d +4 / ≤14d +3 / high-sig ≤30d +2 / medium-sig +1 |
+| P7 | BUMN/Danantara offshore + HSC reform | M5+M6 | `bumn-privatization-monitor.ts` | +8/+6 | Sync; **unique**: injects `BumnM6DivergenceCheck` directly into M6 `checks[]` before avg computation |
+
+**Env override pattern:** All P-modules follow BI_DNDF pattern — env always wins over DB/defaults. Update immediately when each actor makes a material announcement.
+
+**Convergence risk levels** (based on active P-module count, i.e. modules with `scoreAdj > 0`):
+- `critical` — ≥6 active
+- `elevated` — ≥4 active
+- `moderate` — ≥2 active
+- `low` — 0–1 active
+
+**Focal point timeline:** `buildFocalPointTimeline()` collects dated events from P2 (review dates), P3 (OPEC meeting), P4 (IMF consult), P5 (index rebalance), P6 (forums) — 90d horizon only. Returned as `focalPoints[]` in `StrategicContext`.
+
+**P7 M6 injection design:** Unlike other P-modules that add a final `scoreAdj`, P7 pushes a `BumnM6DivergenceCheck` object to M6's internal `checks[]` array at the very top of `runNarrativeDivergenceEngine()` — before any async operations. This ensures the Danantara offshore/HSC divergence is included in `avgDivergence` computation (affects `alertLevel` and `narrativeCredibilityScore`).
+
+**Score max (all P-modules firing simultaneously):** P1 +75 + P2 +20 + P3 +10 + P4 +22 + P5 +5 + P6 +8 + P7 +14 = **+154 synthetic max** across the 4 target modules (M12/M2/M4/M5/M10/M6). In practice capped per individual module threshold.
