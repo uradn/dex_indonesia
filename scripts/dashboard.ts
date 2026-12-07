@@ -6067,7 +6067,7 @@ async function loadNetwork() {
     const links = [];
     investors.forEach(inv => {
       inv.codes.split(',').filter(Boolean).forEach(c => {
-        links.push({ source: idxMap['inv_' + inv.investor_name], target: idxMap['em_' + c] });
+        links.push({ source: idxMap['inv_' + inv.investor_name], target: idxMap['em_' + c], flagged: flaggedSet.has(c) });
       });
     });
 
@@ -6081,8 +6081,21 @@ async function loadNetwork() {
     d3Zoom = d3.zoom().scaleExtent([0.05, 8]).on('zoom', e => g.attr('transform', e.transform));
     svg.call(d3Zoom);
 
-    const link = g.append('g').selectAll('line').data(links).join('line')
+    // Normal links (non-flagged)
+    const link = g.append('g').selectAll('line').data(links.filter(l => !l.flagged)).join('line')
       .attr('stroke', '#30363d').attr('stroke-width', 0.6).attr('stroke-opacity', 0.5);
+
+    // Flagged links — amber, thicker, blinking
+    const linkFlagged = g.append('g').selectAll('line').data(links.filter(l => l.flagged)).join('line')
+      .attr('stroke', '#d29922').attr('stroke-width', 1.8).attr('stroke-opacity', 0.85)
+      .each(function() {
+        const anim = document.createElementNS('http://www.w3.org/2000/svg', 'animate');
+        anim.setAttribute('attributeName', 'stroke-opacity');
+        anim.setAttribute('values', '0.85;0.1;0.85');
+        anim.setAttribute('dur', '1.4s');
+        anim.setAttribute('repeatCount', 'indefinite');
+        this.appendChild(anim);
+      });
 
     const node = g.append('g').selectAll('g').data(gnodes).join('g')
       .style('cursor', 'pointer')
@@ -6193,11 +6206,14 @@ async function loadNetwork() {
       .on('tick', () => {
         link.attr('x1', d => d.source.x).attr('y1', d => d.source.y)
             .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
+        linkFlagged.attr('x1', d => d.source.x).attr('y1', d => d.source.y)
+                   .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
         node.attr('transform', d => \`translate(\${d.x},\${d.y})\`);
       });
 
+    const flaggedEdgeCount = links.filter(l => l.flagged).length;
     document.getElementById('net-stats').textContent =
-      \`\${investors.length} investors · \${emitenSet.size} emiten · \${links.length} edges · min \${minEmiten} emiten/investor · drag nodes to explore\`;
+      \`\${investors.length} investors · \${emitenSet.size} emiten · \${links.length} edges\${flaggedEdgeCount ? ' · ⚠ ' + flaggedEdgeCount + ' flagged edges' : ''} · min \${minEmiten} emiten/investor · drag nodes to explore\`;
 
   } catch (e) {
     container.innerHTML = \`<div class="empty">Error: \${e.message}</div>\`;
