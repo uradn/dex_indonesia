@@ -4646,7 +4646,7 @@ function renderPage(ctx) {
     !f.includes('INDEX EVENTS:') && !f.includes('GLOBAL EVENTS CALENDAR:')
   );
   const flagHtml = substantiveFlags.map(f => {
-    const src = f.match(/^\[([^\]]+)\]/)?.[1] ?? '';
+    const src = f.match(/^\\[([^\\]]+)\\]/)?.[1] ?? '';
     const body = src ? f.slice(src.length + 2).trim() : f;
     return \`<div class="flag-line"><span class="flag-src">[\${src}]</span>\${body}</div>\`;
   }).join('');
