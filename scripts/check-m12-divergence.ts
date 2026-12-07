@@ -23,7 +23,7 @@ const DIVERGENCE_MIN_SIGNALS = 2;  // need ≥N other modules stressed to flag d
 const THRESHOLDS = {
   usdidr_spot:          { warn: 17_000,  label: 'USDIDR',  unit: '',    dir: 'above', note: '>3% gap from APBN 16,500' },
   indonesia_cds_5y_bps: { warn: 150,     label: 'CDS 5Y',  unit: 'bps', dir: 'above', note: 'narrative divergence flag' },
-  sbn_10y_yield_pct:    { warn: 7.5,     label: 'SBN 10Y', unit: '%',   dir: 'above', note: 'term premium >2.25pp above BI 5.25%' },
+  sbn_10y_yield_pct:    { warn: 8.25,    label: 'SBN 10Y', unit: '%',   dir: 'above', note: 'term premium >2.25pp above BI 6.00% (RDG Nov 17-18 2026)' },
   vix_level:            { warn: 25,      label: 'VIX',     unit: '',    dir: 'above', note: 'global risk-off context' },
   unemployment_rate_pct:{ warn: 5.5,     label: 'Unemployment', unit: '%', dir: 'above', note: 'above BPS stress watch zone' },
 } as const;

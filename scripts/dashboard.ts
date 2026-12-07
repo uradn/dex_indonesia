@@ -3249,7 +3249,7 @@ function renderGameTheory(thesis, snap, dbRecord) {
   const cds    = ind['indonesia_cds_5y_bps']?.value ?? 0;
   const usdidr = ind['usdidr_spot']?.value ?? 0;
   const biVerb   = (cds > 100 || usdidr > 18000) ? 'DEFEND' : 'HOLD';
-  const biDetail = (cds > 100 || usdidr > 18000) ? 'Raise DFR + spot intervention (Stackelberg dominant)' : 'Maintain 5.75% — monitor next RDG';
+  const biDetail = (cds > 100 || usdidr > 18000) ? 'Raise DFR + spot intervention (Stackelberg dominant)' : 'Maintain 6.00% — monitor next RDG';
   const biCls    = (cds > 100 || usdidr > 18000) ? 'red' : 'yellow';
   const kmkVerb   = fiscalScore >= 70 ? 'TRAPPED' : 'DEFER';
   const kmkDetail = fiscalScore >= 70 ? 'Hike BBM (political cost) OR absorb deficit (credibility cost) — no dominant strategy' : 'Hold subsidi through 31 Des';
@@ -3663,7 +3663,7 @@ function renderGameTheory(thesis, snap, dbRecord) {
         const def   = ind['apbn_deficit_pct_gdp']?.value ?? null;
         const defCls = def !== null && def > 4.5 ? 'red' : def !== null && def > 4.0 ? 'orange' : 'green';
         const srbiTrn = ind['srbi_outstanding_trn_idr']?.value ?? null;
-        const biR     = ind['bi_rate_pct']?.value ?? 5.75;
+        const biR     = ind['bi_rate_pct']?.value ?? 6.00;
         const srbiCostPct = srbiTrn !== null ? +(srbiTrn * (biR / 100) / 689 * 100).toFixed(1) : null;
         const srbiCostCls = srbiCostPct !== null && srbiCostPct > 15 ? 'red' : srbiCostPct !== null && srbiCostPct > 10 ? 'orange' : 'green';
         const bdr = obCrit ? 'var(--red)' : obElev ? 'var(--orange)' : obWatch ? 'var(--yellow)' : 'var(--border)';
