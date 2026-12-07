@@ -51,6 +51,7 @@ import { fetchPhkRelokasi, fetchPhkYtdKemnaker, type PhkRelokasiData } from './s
 import { fetchVetoPlayerFriction, type VetoPlayerData } from './sources/veto-player.js';
 import { fetchSakernas, scoreSakernas } from './sources/sakernas.js';
 import { computeGovernmentStructure, type GovernmentStructure } from './government-structure-monitor.js';
+import { computeMajorEventStructure, type MajorEventStructure } from './major-event-calendar.js';
 import type { AlertLevel } from './types.js';
 
 export const POLITICAL_RISK_DESCRIPTION = `
@@ -106,6 +107,7 @@ export interface PoliticalRiskOutput {
   phkRelokasi: PhkRelokasiData | null;
   vetoPlayer: VetoPlayerData | null;      // Tsebelis veto player friction index
   govStructure: GovernmentStructure;      // Pasal 8 succession + ministry map (Persona VI feed)
+  majorEvents: MajorEventStructure;       // Global forum calendar — focal points (Persona VI feed)
   sentimentResults: SentimentResult[];
   seasonalContext: string | null;
   topHeadlines: string[];
@@ -292,12 +294,15 @@ export async function runPoliticalRiskEngine(): Promise<PoliticalRiskOutput> {
   const govStructure = computeGovernmentStructure();
   const vpResignationAdj = govStructure.scoreAdj; // unified structural score replaces legacy var
 
+  // Major Event Calendar (Persona VI — P6): global forums as Morris-Shin focal points
+  const majorEvents = computeMajorEventStructure();
+
   // ── Sakernas informal employment (Gap #9 — BPS bi-annual) ─────────────────
   // Rising informal sector = formal job destruction → social contract stress → protest risk.
   // Additive to M12 (capped at 12pts via scoreSakernas). Bi-annual cadence (Feb/Aug).
   const sakernasScore = sakernasData !== null ? await scoreSakernas(sakernasData.value).catch(() => ({ score: 0, flag: null })) : { score: 0, flag: null };
 
-  const politicalRiskIndex = Math.min(100, 10 + unemploymentComponent + foodPressureComponent + socialUnrestComponent + stabilityComponent + polEconAdj + vetoAdj + vpResignationAdj + sakernasScore.score);
+  const politicalRiskIndex = Math.min(100, 10 + unemploymentComponent + foodPressureComponent + socialUnrestComponent + stabilityComponent + polEconAdj + vetoAdj + vpResignationAdj + sakernasScore.score + majorEvents.scoreAdj);
   const stressScore = politicalRiskIndex;
   const alert = alertFromScore(stressScore);
 
@@ -392,6 +397,9 @@ export async function runPoliticalRiskEngine(): Promise<PoliticalRiskOutput> {
   // Government structure flags (Persona VI strategic feed)
   for (const f of govStructure.flags) flags.push(f);
 
+  // Major event calendar flags (Persona VI — P6)
+  for (const f of majorEvents.flags) flags.push(f);
+
   if (sakernasScore.flag) {
     flags.push(sakernasScore.flag);
   }
@@ -471,6 +479,7 @@ export async function runPoliticalRiskEngine(): Promise<PoliticalRiskOutput> {
     phkRelokasi: phkData,
     vetoPlayer: vetoData,
     govStructure,
+    majorEvents,
     sentimentResults,
     seasonalContext: seasonal,
     topHeadlines,
@@ -562,6 +571,7 @@ function formatOutput(output: PoliticalRiskOutput): string {
     `| Social Unrest (Exa + Tavily + X) | ${output.socialUnrestComponent} | 30 |`,
     `| Political/Governance Stability | ${output.stabilityComponent} | 25 |`,
     `| PolEcon Adj (${output.polEconState}) | +${output.polEconAdj} | 8 |`,
+    `| Major Event Calendar (P6) | +${output.majorEvents.scoreAdj} | 8 |`,
     `| **Total (+ base 10)** | **${output.politicalRiskIndex}** | **100** |`,
     ``,
     `## PolEcon Payoff Matrix — BBM Hike Game`,
@@ -608,6 +618,17 @@ function formatOutput(output: PoliticalRiskOutput): string {
     ].join('\n') : '',
     ``,
     output.flags.length > 0 ? `## Active Flags\n${output.flags.map((f) => `- ⚠️ ${f}`).join('\n')}` : '## No Critical Flags',
+    ``,
+    output.majorEvents.events.length > 0 ? [
+      `## Major Event Calendar (Persona VI — P6 Global Forums)`,
+      `_Morris-Shin focal points: approaching international forums = investor re-coordination signal._`,
+      `| Event | Date | T-Days | Significance |`,
+      `|-------|------|--------|--------------|`,
+      ...output.majorEvents.events.slice(0, 6).map(e =>
+        `| ${e.name} | ${e.date} | T-${e.daysAway}d | ${e.significance.toUpperCase()} |`
+      ),
+      `| **Score Adj** | **+${output.majorEvents.scoreAdj}** (cap +8) | — | — |`,
+    ].join('\n') : '',
     ``,
     `## Government Structure (Persona VI — Strategic Feed)`,
     `| Field | Status |`,
