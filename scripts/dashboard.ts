@@ -4978,6 +4978,7 @@ const OWNERSHIP_HTML = `<!DOCTYPE html>
   .delta-pos { color: var(--green); }
   .delta-neg { color: var(--red); }
   .chip { display: inline-block; background: rgba(88,166,255,.1); color: var(--accent); border-radius: 4px; padding: 1px 6px; font-size: 10px; margin: 1px; }
+  @keyframes blink-ring { 0%,100% { opacity: 0.9; } 50% { opacity: 0.1; } }
   .graph-controls { position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; gap: 6px; z-index: 10; }
   .graph-controls button { background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 11px; }
   .graph-controls button:hover { background: var(--border); }
@@ -5187,6 +5188,8 @@ const OWNERSHIP_HTML = `<!DOCTYPE html>
         <div class="legend-item"><div class="legend-dot" style="background:#3fb950"></div>Lokal lainnya</div>
         <div class="legend-item"><div class="legend-dot" style="background:#d29922"></div>Lokal individu</div>
         <div class="legend-item"><div class="legend-dot" style="background:#8b949e"></div>Emiten</div>
+        <div class="legend-item" style="gap:6px"><div style="width:14px;height:14px;border-radius:50%;border:2px dashed #f85149;background:transparent;flex-shrink:0"></div><span style="color:#f85149">Ring merah putus = P5 index removal watch</span></div>
+        <div class="legend-item" style="gap:6px"><div style="width:14px;height:14px;border-radius:50%;border:2.5px solid #d29922;background:transparent;flex-shrink:0;animation:blink-ring 1.4s ease-in-out infinite"></div><span style="color:#d29922">Ring kuning = manipulation flag (price impact &gt;50% + anomali)</span></div>
         <div style="color:var(--muted);font-size:10px;margin-left:auto">Node size ∝ kepemilikan. Klik node untuk detail.</div>
       </div>
     </div>
@@ -6058,7 +6061,7 @@ async function loadNetwork() {
     const gnodes = [
       ...investors.map(inv => ({ id: 'inv_' + inv.investor_name, type: 'investor', data: inv,
         r: Math.max(5, Math.min(20, inv.emiten_count * 1.8)), color: nodeColor(inv) })),
-      ...[...emitenSet].map(c => ({ id: 'em_' + c, type: 'emiten', label: c, r: 5, color: '#8b949e', isWatch: watchSet.has(c), isFlagged: flaggedSet.has(c) })),
+      ...[...emitenSet].map(c => ({ id: 'em_' + c, type: 'emiten', label: c, r: flaggedSet.has(c) ? 8 : 5, color: flaggedSet.has(c) ? '#d29922' : '#8b949e', isWatch: watchSet.has(c), isFlagged: flaggedSet.has(c) })),
     ];
     const idxMap = Object.fromEntries(gnodes.map((n,i) => [n.id, i]));
     const links = [];
