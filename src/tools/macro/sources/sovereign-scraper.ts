@@ -322,15 +322,23 @@ export async function fetchIndonesiaCdsAndRatingWgb(): Promise<[MacroDataPoint |
   if (!text) return [null, null];
 
   // Table row: "Indonesia  <RATING>  <CDS_BPS>  ..."
+  // WGB occasionally renders a "spread above EM median" column (e.g. 47bps) BEFORE the
+  // absolute CDS (~107bps). Floor 55 rejects relative-spread false positives; if the first
+  // number is below floor, try the next number in the same row as the absolute value.
   const m = text.match(/Indonesia\s+([A-Z][A-Z+\-]*)\s+([\d.]+)/);
   if (!m) return [null, null];
 
   const rating = m[1]!.trim();
-  const cdsValue = parseFloat(m[2]!);
+  let cdsValue = parseFloat(m[2]!);
+  if (cdsValue < 55) {
+    // First number is likely a relative spread — try next number on same row
+    const m2 = text.match(/Indonesia\s+[A-Z][A-Z+\-]*\s+[\d.]+\s+([\d]+(?:\.[0-9]+)?)/);
+    if (m2) cdsValue = parseFloat(m2[1]!);
+  }
   const fetchedAt = NOW();
   const today = TODAY();
 
-  const cdsPoint: MacroDataPoint | null = (!isNaN(cdsValue) && cdsValue >= 20 && cdsValue <= 1_000)
+  const cdsPoint: MacroDataPoint | null = (!isNaN(cdsValue) && cdsValue >= 55 && cdsValue <= 1_000)
     ? { indicator: 'indonesia_cds_5y_bps', category: 'sovereign', date: today, value: cdsValue, unit: 'bps', source: 'worldgovernmentbonds_scrape', fetchedAt }
     : null;
 
