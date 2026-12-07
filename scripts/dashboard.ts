@@ -11,6 +11,8 @@ import { silentCrisisDetector } from '../src/tools/macro/silent-crisis-detector.
 import { computeStrategicContext } from '../src/tools/macro/strategic-context.ts';
 import {
   saveThesis, updateThesisStatus, getLatestThesis, getAllTheses,
+  getLatestModuleScores, getModuleScoreHistory,
+  computeCredibilityPrior, getAnnouncementOutcomes,
 } from '../src/tools/macro/time-series-db.ts';
 import type { ThesisRecord } from '../src/tools/macro/time-series-db.ts';
 import {
@@ -885,7 +887,7 @@ const HTML = `<!DOCTYPE html>
   <button id="refresh-btn" onclick="refresh()">↻ Refresh</button>
   <a href="/rr" class="nav-link" style="margin-left:auto">R&amp;R / G-G →</a>
   <a href="/bs" class="nav-link">Big Short →</a>
-  <a href="/pv" class="nav-link">Persona VI →</a>
+  <a href="/pv" class="nav-link">DALANG →</a>
   <a href="/ownership" class="nav-link">Shareholder Intel →</a>
 </header>
 <div class="layout">
@@ -2140,7 +2142,7 @@ const RR_HTML = `<!DOCTYPE html>
   <span id="last-updated-rr">—</span>
   <a href="/" class="back">← Dashboard</a>
   <a href="/bs" class="back" style="margin-left:6px">Big Short →</a>
-  <a href="/pv" class="back" style="margin-left:6px">Persona VI →</a>
+  <a href="/pv" class="back" style="margin-left:6px">DALANG →</a>
   <a href="/ownership" class="back" style="margin-left:6px">Shareholder Intel →</a>
 </header>
 <div class="page">
@@ -2976,7 +2978,7 @@ const BS_HTML = `<!DOCTYPE html>
     <a href="/" class="nav">Dashboard</a>
     <a href="/rr" class="nav">R&amp;R / G-G</a>
     <a href="/bs" class="nav active">Big Short</a>
-    <a href="/pv" class="nav">Persona VI</a>
+    <a href="/pv" class="nav">DALANG</a>
     <a href="/ownership" class="nav">Shareholder Intel</a>
   </div>
 </header>
@@ -4549,14 +4551,14 @@ setInterval(loadData, 120_000);
 </body>
 </html>`;
 
-// ── Persona VI Dashboard HTML ─────────────────────────────────────────────────
+// ── DALANG Dashboard HTML ─────────────────────────────────────────────────────
 
 const PV_HTML = `<!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Persona VI — Strategic Actor Registry</title>
+<title>DALANG — Ruang Perang Strategis</title>
 <style>
   :root { --bg:#0d1117; --surface:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e;
     --accent:#58a6ff; --red:#f85149; --orange:#d29922; --yellow:#e3b341; --green:#3fb950; }
@@ -4568,16 +4570,28 @@ const PV_HTML = `<!DOCTYPE html>
   .nav { color: var(--muted); text-decoration: none; font-size: 11px; padding: 3px 8px;
     border: 1px solid var(--border); border-radius: 4px; }
   .nav:hover, .nav.active { color: var(--accent); border-color: var(--accent); }
-  .main { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+  /* Tab nav */
+  .tab-nav { display: flex; gap: 2px; padding: 10px 16px 0; overflow-x: auto;
+    background: var(--surface); border-bottom: 1px solid var(--border); }
+  .tab-btn { background: none; border: none; border-bottom: 2px solid transparent;
+    color: var(--muted); font-family: inherit; font-size: 11px; padding: 6px 14px;
+    cursor: pointer; white-space: nowrap; }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-panel { display: none; padding: 16px; flex-direction: column; gap: 16px; }
+  .tab-panel.active { display: flex; }
+  /* Cards */
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 12px; }
   .card-title { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
     margin-bottom: 10px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
-  .convergence-banner { padding: 10px 14px; border-radius: 6px; font-size: 13px; font-weight: 600;
+  /* Convergence banner */
+  .cv-banner { padding: 10px 14px; border-radius: 6px; font-size: 13px; font-weight: 600;
     display: flex; align-items: center; gap: 12px; }
-  .cv-low    { background: #1a2d1a; border: 1px solid var(--green);  color: var(--green); }
-  .cv-moderate  { background: #2d2a0a; border: 1px solid var(--yellow); color: var(--yellow); }
-  .cv-elevated  { background: #2d1e0a; border: 1px solid var(--orange); color: var(--orange); }
-  .cv-critical  { background: #2d0f0f; border: 1px solid var(--red);  color: var(--red); }
+  .cv-low      { background: #1a2d1a; border: 1px solid var(--green);  color: var(--green); }
+  .cv-moderate { background: #2d2a0a; border: 1px solid var(--yellow); color: var(--yellow); }
+  .cv-elevated { background: #2d1e0a; border: 1px solid var(--orange); color: var(--orange); }
+  .cv-critical { background: #2d0f0f; border: 1px solid var(--red);    color: var(--red); }
+  /* Tables */
   table { width: 100%; border-collapse: collapse; }
   th { text-align: left; color: var(--muted); font-size: 10px; text-transform: uppercase;
     letter-spacing: .05em; padding: 4px 8px; border-bottom: 1px solid var(--border); }
@@ -4588,8 +4602,9 @@ const PV_HTML = `<!DOCTYPE html>
   .tag-org  { background: #2d1e0a; color: var(--orange); }
   .tag-yel  { background: #2d2a0a; color: var(--yellow); }
   .tag-grn  { background: #1a2d1a; color: var(--green); }
-  .tag-high  { background: #2d0f0f; color: var(--red); }
-  .tag-med   { background: #2d2a0a; color: var(--yellow); }
+  .tag-blue { background: #0d2037; color: var(--accent); }
+  .tag-high { background: #2d0f0f; color: var(--red); }
+  .tag-med  { background: #2d2a0a; color: var(--yellow); }
   .p-badge { display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 10px;
     background: #1f2937; color: var(--accent); border: 1px solid #2d3f55; cursor: pointer; }
   .p-badge:hover { background: #2d3f55; }
@@ -4598,6 +4613,7 @@ const PV_HTML = `<!DOCTYPE html>
   .flag-line { padding: 5px 0; border-bottom: 1px solid #21262d; font-size: 11px; color: var(--text); }
   .flag-src { color: var(--accent); font-weight: 600; margin-right: 6px; }
   #status { color: var(--muted); font-size: 11px; }
+  /* Accordion */
   .det-row td { padding: 0; border-bottom: none; }
   .det-panel { display: none; background: rgba(88,166,255,.04); border-top: 1px solid var(--border);
     padding: 10px 16px; font-size: 11px; }
@@ -4610,306 +4626,727 @@ const PV_HTML = `<!DOCTYPE html>
   .det-link { color: var(--accent); text-decoration: none; font-size: 10px;
     border: 1px solid #2d3f55; border-radius: 3px; padding: 1px 7px; margin-right: 6px; }
   .det-link:hover { background: #1f2937; }
-  .pill-met    { background: #1a2d1a; color: var(--green); border-radius: 3px; padding: 1px 6px; }
-  .pill-part   { background: #2d2a0a; color: var(--yellow); border-radius: 3px; padding: 1px 6px; }
-  .pill-pend   { background: #21262d; color: var(--muted); border-radius: 3px; padding: 1px 6px; }
+  .pill-met  { background: #1a2d1a; color: var(--green); border-radius: 3px; padding: 1px 6px; font-size:10px; }
+  .pill-part { background: #2d2a0a; color: var(--yellow); border-radius: 3px; padding: 1px 6px; font-size:10px; }
+  .pill-pend { background: #21262d; color: var(--muted); border-radius: 3px; padding: 1px 6px; font-size:10px; }
+  /* Countdown chips (Feature D) */
+  .cd-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+  .cd-chip { border-radius: 6px; padding: 10px 14px; min-width: 160px; border: 1px solid var(--border); }
+  .cd-urgent { border-color: var(--red);    background: #2d0f0f; animation: cd-pulse 1.4s ease-in-out infinite; }
+  .cd-soon   { border-color: var(--orange); background: #2d1e0a; }
+  .cd-watch  { border-color: var(--yellow); background: #2d2a0a; }
+  .cd-ok     { border-color: var(--border); background: var(--surface); }
+  @keyframes cd-pulse { 0%,100% { opacity:1; } 50% { opacity:.6; } }
+  .cd-days  { font-size: 22px; font-weight: 700; line-height: 1; }
+  .cd-label { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  /* Sparklines (Feature B) */
+  .spark-row { display: grid; grid-template-columns: 90px 1fr 54px 32px; align-items: center;
+    gap: 8px; padding: 5px 0; border-bottom: 1px solid #21262d; }
+  .spark-row:last-child { border-bottom: none; }
+  .spark-lbl { font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .spark-val { font-size: 11px; font-weight: 600; text-align: right; }
+  .spark-trend { font-size: 10px; text-align: right; }
+  /* Credibility bars (Feature C) */
+  .cred-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid #21262d; }
+  .cred-row:last-child { border-bottom: none; }
+  .cred-name { width: 160px; font-size: 11px; }
+  .cred-bar-wrap { flex: 1; background: #21262d; border-radius: 3px; height: 8px; overflow: hidden; }
+  .cred-bar { height: 100%; border-radius: 3px; }
+  .cred-pct { width: 38px; text-align: right; font-weight: 600; font-size: 11px; }
+  .cred-n   { width: 48px; text-align: right; color: var(--muted); font-size: 10px; }
+  /* Heatmap (Feature E) */
+  .hm-wrap { overflow-x: auto; }
+  .hm-table { border-collapse: separate; border-spacing: 3px; }
+  .hm-table th { font-size: 9px; padding: 2px 4px; }
+  .hm-cell { width: 36px; height: 24px; border-radius: 3px; text-align: center;
+    font-size: 10px; vertical-align: middle; cursor: default; }
+  .hm-0 { background: #21262d; color: var(--muted); }
+  .hm-1 { background: #1a3020; color: var(--green); }
+  .hm-2 { background: #2d2a0a; color: var(--yellow); }
+  .hm-3 { background: #2d1e0a; color: var(--orange); }
+  .hm-4 { background: #2d0f0f; color: var(--red); }
+  /* War room (Feature A) */
+  .war-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .war-select { background: var(--surface); color: var(--text); border: 1px solid var(--border);
+    border-radius: 4px; padding: 4px 8px; font-family: inherit; font-size: 11px; }
+  .wr-armed     { color: var(--accent); }
+  .wr-triggered { color: var(--orange); }
+  .wr-closed    { color: var(--muted); }
+  .wr-killed    { color: var(--red); text-decoration: line-through; }
 </style>
 </head>
 <body>
 <header>
-  <h1>🎭 Persona VI — Strategic Actor Registry</h1>
+  <h1>🎭 DALANG — Ruang Perang Strategis</h1>
   <span id="status">Loading...</span>
   <a href="/" class="nav">Dashboard</a>
   <a href="/rr" class="nav">R&amp;R / G-G</a>
   <a href="/bs" class="nav">Big Short</a>
-  <a href="/pv" class="nav active">Persona VI</a>
+  <a href="/pv" class="nav active">DALANG</a>
   <a href="/ownership" class="nav">Shareholder Intel</a>
 </header>
-<div class="main" id="main">
-  <div style="color:var(--muted);padding:40px;text-align:center">Loading strategic context...</div>
+
+<div class="tab-nav">
+  <button class="tab-btn active" id="tbtn-overview"  onclick="switchTab('overview',this)">Ringkasan</button>
+  <button class="tab-btn"        id="tbtn-countdown" onclick="switchTab('countdown',this)">Countdown</button>
+  <button class="tab-btn"        id="tbtn-heatmap"   onclick="switchTab('heatmap',this)">Heatmap</button>
+  <button class="tab-btn"        id="tbtn-history"   onclick="switchTab('history',this)">Riwayat Skor</button>
+  <button class="tab-btn"        id="tbtn-cred"      onclick="switchTab('cred',this)">Kredibilitas</button>
+  <button class="tab-btn"        id="tbtn-war"       onclick="switchTab('war',this)">War Room</button>
+  <button class="tab-btn"        id="tbtn-market"    onclick="switchTab('market',this)">Kepemilikan</button>
 </div>
+
+<!-- Tab: Ringkasan -->
+<div class="tab-panel active" id="tab-overview">
+  <div id="ov-content" style="color:var(--muted);padding:40px;text-align:center">Loading...</div>
+</div>
+
+<!-- Tab: Countdown (D) -->
+<div class="tab-panel" id="tab-countdown">
+  <div class="card">
+    <div class="card-title">Focal Point Countdown — Morris-Shin Calendar Chips (90d)</div>
+    <div id="cd-chips" style="color:var(--muted)">Waiting for data...</div>
+  </div>
+</div>
+
+<!-- Tab: Heatmap (E) -->
+<div class="tab-panel" id="tab-heatmap">
+  <div class="card">
+    <div class="card-title">Cross-P Convergence Heatmap — P-modules × bulan aktif</div>
+    <div id="hm-container" style="color:var(--muted)">Waiting for data...</div>
+  </div>
+</div>
+
+<!-- Tab: Riwayat Skor (B) -->
+<div class="tab-panel" id="tab-history">
+  <div class="card">
+    <div class="card-title">Riwayat Skor Modul — 84 hari terakhir (sparkline)</div>
+    <div id="hist-container" style="color:var(--muted)">Loading...</div>
+  </div>
+</div>
+
+<!-- Tab: Kredibilitas (C) -->
+<div class="tab-panel" id="tab-cred">
+  <div class="card">
+    <div class="card-title">Kredibilitas Kebijakan — Bayesian Prior (lookback 730 hari)</div>
+    <div id="cred-container" style="color:var(--muted)">Loading...</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Interpretasi</div>
+    <div style="font-size:11px;line-height:1.7;color:var(--muted)">
+      Prior dihitung dari <code>announcement_outcomes</code> DB (27 rekaman 2020–2026) menggunakan Laplace smoothing (k=1).
+      Threshold: &gt;60% = tinggi · 40–60% = sedang · &lt;40% = rendah.
+      BI Rate: prior dari 4 guided-then-acted (lookback 730d, semua terkonfirmasi).
+      Kemenkeu fiscal: prior lebih rendah — gap antara proyeksi vs realisasi defisit besar.
+      ESDM BBM: prior tinggi — Kepmen ESDM implementasi konsisten saat harga ditetapkan.
+    </div>
+  </div>
+</div>
+
+<!-- Tab: War Room (A) -->
+<div class="tab-panel" id="tab-war">
+  <div class="card">
+    <div class="card-title">Scenario War Room — Historical Analog Library</div>
+    <div class="war-controls" style="margin-bottom:12px">
+      <span style="color:var(--muted);font-size:11px">Filter P-actor:</span>
+      <select id="war-p" class="war-select" onchange="filterWar()">
+        <option value="">Semua</option>
+        <option value="P1">P1 — Struktur Pemerintah (M12)</option>
+        <option value="P2">P2 — Rating Agencies (M2)</option>
+        <option value="P3">P3 — OPEC+ Commodity (M4)</option>
+        <option value="P4">P4 — IMF Article IV (M2+M10)</option>
+        <option value="P5">P5 — Index Events (M5)</option>
+        <option value="P6">P6 — Major Events (M12)</option>
+        <option value="P7">P7 — BUMN/Danantara (M5+M6)</option>
+      </select>
+      <span style="color:var(--muted);font-size:11px">Status:</span>
+      <select id="war-s" class="war-select" onchange="filterWar()">
+        <option value="">Semua</option>
+        <option value="armed">Armed</option>
+        <option value="triggered">Triggered</option>
+        <option value="closed">Closed</option>
+        <option value="killed">Killed</option>
+      </select>
+      <span id="war-count" style="color:var(--muted);font-size:10px"></span>
+    </div>
+    <div id="war-container" style="color:var(--muted)">Loading...</div>
+  </div>
+</div>
+
+<!-- Tab: Kepemilikan (F) -->
+<div class="tab-panel" id="tab-market">
+  <div id="mkt-coord" class="card">
+    <div class="card-title">Coordination Score — P5/P7 Signal Bridge</div>
+    <div id="mkt-coord-body" style="color:var(--muted)">Loading...</div>
+  </div>
+  <div class="card">
+    <div class="card-title">State–Foreign Divergence — Benabou-Tirole / Acemoglu-Robinson</div>
+    <div id="mkt-divg-body" style="color:var(--muted)">Loading...</div>
+  </div>
+</div>
+
 <script>
-const CVG_CLASS = { low:'cv-low', moderate:'cv-moderate', elevated:'cv-elevated', critical:'cv-critical' };
-const SIG_CLASS = { high:'tag-high', medium:'tag-med' };
+var _ctx = null;
+var _allTheses = [];
 
-function adjColor(adj) {
-  return adj > 0 ? 'score-adj' : 'score-adj zero';
+// ── Tab switch ────────────────────────────────────────────────────────────────
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.remove('active'); });
+  document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
+  document.getElementById('tab-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (name === 'countdown' && _ctx) renderCountdown(_ctx);
+  if (name === 'heatmap'   && _ctx) renderHeatmap(_ctx);
+  if (name === 'history')  loadHistory();
+  if (name === 'cred')     loadCred();
+  if (name === 'war')      loadWar();
+  if (name === 'market')   loadMarket();
 }
 
-function toggleDet(pm) {
-  const el = document.getElementById('det-' + pm);
-  if (el) el.classList.toggle('open');
-}
+// ── Helpers ───────────────────────────────────────────────────────────────────
+var CVG_CLASS = { low:'cv-low', moderate:'cv-moderate', elevated:'cv-elevated', critical:'cv-critical' };
+var SIG_CLASS = { high:'tag-high', medium:'tag-med' };
 
+function adjColor(adj) { return adj > 0 ? 'score-adj' : 'score-adj zero'; }
+function toggleDet(pm) { var el = document.getElementById('det-' + pm); if (el) el.classList.toggle('open'); }
 function condPill(v) {
   if (v === 'met')     return '<span class="pill-met">met</span>';
   if (v === 'partial') return '<span class="pill-part">partial</span>';
   return '<span class="pill-pend">pending</span>';
 }
 
+function scoreColor(s) {
+  if (s >= 75) return 'var(--red)';
+  if (s >= 55) return 'var(--orange)';
+  if (s >= 35) return 'var(--yellow)';
+  return 'var(--green)';
+}
+
+// ── renderDet (P1–P7 accordion detail — Feature: Overview) ───────────────────
 function renderDet(a) {
-  const d = a.detail;
+  var d = a.detail;
   if (!d) return '<span style="color:var(--muted)">No detail available.</span>';
-  const pm = a.pModule;
+  var pm = a.pModule;
 
   if (pm === 'P1') {
-    const vpDays = d.daysSinceVPVacant != null ? d.daysSinceVPVacant + ' hari kosong' : '—';
-    const sbk = d.scoreBreakdown || {};
-    return \`
-      <div style="margin-bottom:8px">
-        <span class="det-metric"><span class="lbl">Presiden:</span>\${d.presidentStatus}</span>
-        <span class="det-metric"><span class="lbl">VP:</span>\${d.vpStatus} · \${vpDays}</span>
-        <span class="det-metric"><span class="lbl">Succession:</span>\${d.successionPath}</span>
-        \${d.caretakerMode ? '<span style="color:var(--red);font-weight:600">⚑ TRIPARTITE CARETAKER AKTIF</span>' : ''}
-        \${d.mprElectionDeadline ? '<span class="det-metric"><span class="lbl">MPR deadline:</span>' + d.mprElectionDeadline + ' (hari ke-' + (d.daysInMprWindow||0) + '/30)</span>' : ''}
-      </div>
-      <div style="margin-bottom:8px">
-        <span class="det-metric"><span class="lbl">Menkeu:</span>\${d.menkeu}</span>
-        <span class="det-metric"><span class="lbl">Menko Ekono:</span>\${d.menkoperekonomian}</span>
-        <span class="det-metric"><span class="lbl">Menko Polhukam:</span>\${d.menkopolhukam}</span>
-        <span class="det-metric"><span class="lbl">BPI Danantara:</span>\${d.bpiDanantaraChief}</span>
-      </div>
-      <div style="margin-bottom:4px;color:var(--muted);font-size:10px">
-        Score: Pres +\${sbk.presidentVacant||0} · VP +\${sbk.vpVacant||0} · Tripartite +\${sbk.tripartiteCaretaker||0} · MPR window +\${sbk.mprWindowDays||0}
-      </div>
-      <div>
-        <a href="/ownership?tab=concentration" class="det-link">→ Concentration (BUMN)</a>
-        <a href="/ownership?tab=network" class="det-link">→ Network Graph</a>
-      </div>
-    \`;
+    var vpDays = d.daysSinceVPVacant != null ? d.daysSinceVPVacant + ' hari kosong' : '—';
+    var sbk = d.scoreBreakdown || {};
+    return '<div style="margin-bottom:8px">' +
+      '<span class="det-metric"><span class="lbl">Presiden:</span>' + d.presidentStatus + '</span>' +
+      '<span class="det-metric"><span class="lbl">VP:</span>' + d.vpStatus + ' · ' + vpDays + '</span>' +
+      '<span class="det-metric"><span class="lbl">Succession:</span>' + d.successionPath + '</span>' +
+      (d.caretakerMode ? '<span style="color:var(--red);font-weight:600">⚑ TRIPARTITE CARETAKER AKTIF</span>' : '') +
+      (d.mprElectionDeadline ? '<span class="det-metric"><span class="lbl">MPR deadline:</span>' + d.mprElectionDeadline + ' (hari ke-' + (d.daysInMprWindow||0) + '/30)</span>' : '') +
+      '</div>' +
+      '<div style="margin-bottom:8px">' +
+      '<span class="det-metric"><span class="lbl">Menkeu:</span>' + d.menkeu + '</span>' +
+      '<span class="det-metric"><span class="lbl">Menko Ekono:</span>' + (d.menkoperekonomian||'—') + '</span>' +
+      '<span class="det-metric"><span class="lbl">Menko Polhukam:</span>' + (d.menkopolhukam||'—') + '</span>' +
+      '<span class="det-metric"><span class="lbl">BPI Danantara:</span>' + d.bpiDanantaraChief + '</span>' +
+      '</div>' +
+      '<div style="margin-bottom:4px;color:var(--muted);font-size:10px">Score: Pres +' + (sbk.presidentVacant||0) + ' · VP +' + (sbk.vpVacant||0) + ' · Tripartite +' + (sbk.tripartiteCaretaker||0) + ' · MPR window +' + (sbk.mprWindowDays||0) + '</div>' +
+      '<div><a href="/ownership?tab=concentration" class="det-link">→ Concentration (BUMN)</a><a href="/ownership?tab=network" class="det-link">→ Network Graph</a></div>';
   }
 
   if (pm === 'P2') {
-    const ags = d.agencies || [];
-    const outlookColor = o => o === 'negative' || o === 'watch_negative' ? 'var(--red)' : o === 'stable' ? 'var(--muted)' : 'var(--yellow)';
-    const rows = ags.map(ag => \`<tr>
-      <td>\${ag.name}</td>
-      <td style="font-weight:600">\${ag.rating}</td>
-      <td style="color:\${outlookColor(ag.outlook)}">\${ag.outlook}</td>
-      <td style="color:var(--muted)">\${ag.nextReview ?? '—'}</td>
-    </tr>\`).join('');
-    return \`
-      <table style="margin-bottom:10px">
-        <tr><th>Agency</th><th>Rating</th><th>Outlook</th><th>Next Review</th></tr>
-        \${rows}
-      </table>
-      <div style="margin-bottom:6px">
-        <span class="det-metric"><span class="lbl">CDS level:</span>\${d.cdsLevel != null ? d.cdsLevel.toFixed(1) + 'bps' : '—'}</span>
-        <span class="det-metric"><span class="lbl">Lag:</span>\${d.lagNotch > 0 ? '+' + d.lagNotch + 'n (CDS leads — agencies over-optimistic)' : d.lagNotch < 0 ? d.lagNotch + 'n (agencies lead)' : 'neutral'}</span>
-      </div>
-      \${d.dimRiskEstimate ? '<div style="color:var(--orange)">⚑ DIM risk: ' + d.dimRiskEstimate + '</div>' : ''}
-      <div style="margin-top:6px">
-        <a href="/ownership?tab=network" class="det-link">→ Network (foreign custodian exits)</a>
-      </div>
-    \`;
+    var ags = d.agencies || [];
+    function outlookColor(o) { return (o === 'negative' || o === 'watch_negative') ? 'var(--red)' : o === 'stable' ? 'var(--muted)' : 'var(--yellow)'; }
+    var rows2 = ags.map(function(ag) {
+      return '<tr><td>' + ag.name + '</td><td style="font-weight:600">' + ag.rating + '</td><td style="color:' + outlookColor(ag.outlook) + '">' + ag.outlook + '</td><td style="color:var(--muted)">' + (ag.nextReview||'—') + '</td></tr>';
+    }).join('');
+    return '<table style="margin-bottom:10px"><tr><th>Agency</th><th>Rating</th><th>Outlook</th><th>Next Review</th></tr>' + rows2 + '</table>' +
+      '<div style="margin-bottom:6px"><span class="det-metric"><span class="lbl">CDS:</span>' + (d.cdsLevel != null ? d.cdsLevel.toFixed(1) + 'bps' : '—') + '</span>' +
+      '<span class="det-metric"><span class="lbl">Lag:</span>' + (d.lagNotch > 0 ? '+' + d.lagNotch + 'n (CDS leads)' : d.lagNotch < 0 ? d.lagNotch + 'n (agencies lead)' : 'neutral') + '</span></div>' +
+      (d.dimRiskEstimate ? '<div style="color:var(--orange)">⚑ DIM risk: ' + d.dimRiskEstimate + '</div>' : '') +
+      '<div style="margin-top:6px"><a href="/ownership?tab=network" class="det-link">→ Network</a><a href="/pv?tab=cred" class="det-link" onclick="switchTab(\'cred\',document.getElementById(\'tbtn-cred\'));return false;">→ Kredibilitas</a></div>';
   }
 
   if (pm === 'P3') {
-    const buf = d.brentVsBreakeven != null ? (d.brentVsBreakeven >= 0 ? '+' : '') + d.brentVsBreakeven.toFixed(1) : '—';
-    const bufColor = d.brentVsBreakeven != null ? (d.brentVsBreakeven >= 15 ? 'var(--green)' : d.brentVsBreakeven >= 5 ? 'var(--yellow)' : 'var(--red)') : 'var(--muted)';
-    return \`
-      <div style="margin-bottom:8px">
-        <span class="det-metric"><span class="lbl">Brent:</span>\${d.brentPrice != null ? '$' + d.brentPrice.toFixed(1) : '—'}</span>
-        <span class="det-metric"><span class="lbl">Saudi breakeven:</span>$\${d.saudiBreakeven}</span>
-        <span class="det-metric"><span class="lbl">Buffer:</span><b style="color:\${bufColor}">\${buf}/bbl</b></span>
-        <span class="det-metric"><span class="lbl">Russia cheating:</span>\${d.russiaCheatSignal ? '<span style="color:var(--red)">YES</span>' : 'no'}</span>
-        <span class="det-metric"><span class="lbl">Game state:</span>\${d.gameState}</span>
-      </div>
-      <div>
-        <span class="det-metric"><span class="lbl">Last:</span>\${d.lastDecision ?? '—'} (\${d.lastDecisionDate ?? '—'})</span>
-        <span class="det-metric"><span class="lbl">Next meeting:</span>\${d.nextMeetingDate ?? '—'}</span>
-        <span class="det-metric"><span class="lbl">Active cuts:</span>\${d.activeCutsMbpd != null ? d.activeCutsMbpd + 'Mbpd' : '—'}</span>
-      </div>
-    \`;
+    var buf = d.brentVsBreakeven != null ? (d.brentVsBreakeven >= 0 ? '+' : '') + d.brentVsBreakeven.toFixed(1) : '—';
+    var bufColor = d.brentVsBreakeven != null ? (d.brentVsBreakeven >= 15 ? 'var(--green)' : d.brentVsBreakeven >= 5 ? 'var(--yellow)' : 'var(--red)') : 'var(--muted)';
+    return '<div style="margin-bottom:8px">' +
+      '<span class="det-metric"><span class="lbl">Brent:</span>' + (d.brentPrice != null ? '$' + d.brentPrice.toFixed(1) : '—') + '</span>' +
+      '<span class="det-metric"><span class="lbl">Saudi BE:</span>$' + d.saudiBreakeven + '</span>' +
+      '<span class="det-metric"><span class="lbl">Buffer:</span><b style="color:' + bufColor + '">' + buf + '/bbl</b></span>' +
+      '<span class="det-metric"><span class="lbl">Russia:</span>' + (d.russiaCheatSignal ? '<span style="color:var(--red)">cheating</span>' : 'ok') + '</span>' +
+      '<span class="det-metric"><span class="lbl">Game:</span>' + d.gameState + '</span>' +
+      '</div>' +
+      '<div><span class="det-metric"><span class="lbl">Last:</span>' + (d.lastDecision||'—') + ' (' + (d.lastDecisionDate||'—') + ')</span>' +
+      '<span class="det-metric"><span class="lbl">Next:</span>' + (d.nextMeetingDate||'—') + '</span>' +
+      '<span class="det-metric"><span class="lbl">Cuts:</span>' + (d.activeCutsMbpd != null ? d.activeCutsMbpd + 'Mbpd' : '—') + '</span></div>';
   }
 
   if (pm === 'P4') {
-    const fcl = d.fclRequested ? '<span style="color:var(--red)">REQUESTED (distress)</span>'
+    var fclHtml = d.fclRequested ? '<span style="color:var(--red)">REQUESTED (distress)</span>'
       : d.fclEligible ? '<span style="color:var(--green)">eligible / not requested</span>'
       : '<span style="color:var(--muted)">ineligible</span>';
-    const gap = d.gdpForecast != null ? (d.gdpApbnTarget - d.gdpForecast).toFixed(1) : null;
-    const faColor = d.fiscalAssessment === 'critical' ? 'var(--red)' : d.fiscalAssessment === 'concerned' ? 'var(--orange)' : d.fiscalAssessment === 'favorable' ? 'var(--green)' : 'var(--muted)';
-    return \`
-      <div style="margin-bottom:8px">
-        <span class="det-metric"><span class="lbl">Fiscal assessment:</span><b style="color:\${faColor}">\${(d.fiscalAssessment||'').toUpperCase()}</b></span>
-        <span class="det-metric"><span class="lbl">IMF GDP:</span>\${d.gdpForecast != null ? d.gdpForecast + '%' : '—'}
-          \${gap != null ? '<span style="color:var(--muted)">vs APBN ' + d.gdpApbnTarget + '% (gap ' + (gap >= 0 ? '-' : '+') + Math.abs(gap) + 'pp)</span>' : ''}</span>
-        <span class="det-metric"><span class="lbl">FCL:</span>\${fcl}</span>
-      </div>
-      <div>
-        <span class="det-metric"><span class="lbl">Next consult:</span>\${d.nextConsultDate ?? '—'}
-          \${d.daysToNextConsult != null ? '<span style="color:var(--muted)">(T-' + d.daysToNextConsult + 'd)</span>' : ''}</span>
-      </div>
-    \`;
+    var gap4 = d.gdpForecast != null ? (d.gdpApbnTarget - d.gdpForecast).toFixed(1) : null;
+    var faColor = d.fiscalAssessment === 'critical' ? 'var(--red)' : d.fiscalAssessment === 'concerned' ? 'var(--orange)' : d.fiscalAssessment === 'favorable' ? 'var(--green)' : 'var(--muted)';
+    return '<div style="margin-bottom:8px">' +
+      '<span class="det-metric"><span class="lbl">Fiscal:</span><b style="color:' + faColor + '">' + (d.fiscalAssessment||'').toUpperCase() + '</b></span>' +
+      '<span class="det-metric"><span class="lbl">IMF GDP:</span>' + (d.gdpForecast != null ? d.gdpForecast + '%' : '—') + (gap4 != null ? ' <span style="color:var(--muted)">(gap ' + (gap4 >= 0 ? '-' : '+') + Math.abs(gap4) + 'pp vs APBN)</span>' : '') + '</span>' +
+      '<span class="det-metric"><span class="lbl">FCL:</span>' + fclHtml + '</span>' +
+      '</div>' +
+      '<div><span class="det-metric"><span class="lbl">Next consult:</span>' + (d.nextConsultDate||'—') + (d.daysToNextConsult != null ? ' <span style="color:var(--muted)">(T-' + d.daysToNextConsult + 'd)</span>' : '') + '</span></div>';
   }
 
   if (pm === 'P5') {
-    const evRows = (d.upcomingEvents || []).map(e => \`<tr>
-      <td>\${e.name}</td>
-      <td>\${e.effectiveDate}</td>
-      <td>T-\${e.daysAway}d</td>
-      <td>\${e.estimatedOutflowUsdBn != null ? '$' + e.estimatedOutflowUsdBn.toFixed(2) + 'B' : '—'}</td>
-    </tr>\`).join('');
-    const rc = d.msciReformConditions || {};
-    const metCount = Object.values(rc).filter(v => v === 'met').length;
-    const wtList = (d.watchTickers || []).join(', ') || '—';
-    return \`
-      <table style="margin-bottom:10px">
-        <tr><th>Index</th><th>Effective</th><th>T-Days</th><th>Est. Outflow</th></tr>
-        \${evRows}
-      </table>
-      <div style="margin-bottom:8px">
-        <span class="det-metric"><span class="lbl">Watch tickers:</span><b>\${wtList}</b></span>
-        <span class="det-metric"><span class="lbl">Status:</span>\${d.msciClassificationStatus}</span>
-      </div>
-      <div style="margin-bottom:8px">
-        <span class="lbl" style="margin-right:6px">MSCI reform (\${metCount}/5 met):</span>
-        OJK Board \${condPill(rc.ojkBoard)} &nbsp;
-        Investor Comms \${condPill(rc.investorComms)} &nbsp;
-        HSC Rules \${condPill(rc.hscRules)} &nbsp;
-        LQ45 \${condPill(rc.lq45)} &nbsp;
-        Criminal \${condPill(rc.criminal)}
-      </div>
-      <div>
-        <a href="/ownership?tab=anomalies" class="det-link">→ Anomalies (watch tickers)</a>
-        <a href="/ownership?tab=wash" class="det-link">→ Wash (velocity flippers)</a>
-      </div>
-    \`;
+    var evRows5 = (d.upcomingEvents || []).map(function(e) {
+      return '<tr><td>' + e.name + '</td><td>' + e.effectiveDate + '</td><td>T-' + e.daysAway + 'd</td><td>' + (e.estimatedOutflowUsdBn != null ? '$' + e.estimatedOutflowUsdBn.toFixed(2) + 'B' : '—') + '</td></tr>';
+    }).join('');
+    var rc = d.msciReformConditions || {};
+    var metCount5 = Object.values(rc).filter(function(v) { return v === 'met'; }).length;
+    var wtList5 = (d.watchTickers || []).join(', ') || '—';
+    return '<table style="margin-bottom:10px"><tr><th>Index</th><th>Effective</th><th>T-Days</th><th>Est. Outflow</th></tr>' + evRows5 + '</table>' +
+      '<div style="margin-bottom:8px"><span class="det-metric"><span class="lbl">Watch:</span><b>' + wtList5 + '</b></span><span class="det-metric"><span class="lbl">Status:</span>' + d.msciClassificationStatus + '</span></div>' +
+      '<div style="margin-bottom:8px"><span class="lbl" style="margin-right:6px">MSCI reform (' + metCount5 + '/5 met):</span>' +
+      'OJK Board ' + condPill(rc.ojkBoard) + ' &nbsp; Investor Comms ' + condPill(rc.investorComms) + ' &nbsp; HSC Rules ' + condPill(rc.hscRules) + ' &nbsp; LQ45 ' + condPill(rc.lq45) + ' &nbsp; Criminal ' + condPill(rc.criminal) + '</div>' +
+      '<div><a href="/ownership?tab=anomalies" class="det-link">→ Anomalies</a><a href="/ownership?tab=wash" class="det-link">→ Wash</a></div>';
   }
 
   if (pm === 'P6') {
-    const evRows = (d.events || []).map(e => \`<tr>
-      <td>\${e.name}</td>
-      <td>\${e.date}</td>
-      <td>T-\${e.daysAway}d</td>
-      <td><span class="tag \${e.significance === 'high' ? 'tag-high' : 'tag-med'}">\${e.significance.toUpperCase()}</span></td>
-    </tr>\`).join('');
-    return \`
-      <table>
-        <tr><th>Event</th><th>Date</th><th>T-Days</th><th>Sig</th></tr>
-        \${evRows || '<tr><td colspan="4" style="color:var(--muted)">No events ≤90d</td></tr>'}
-      </table>
-    \`;
+    var evRows6 = (d.events || []).map(function(e) {
+      return '<tr><td>' + e.name + '</td><td>' + e.date + '</td><td>T-' + e.daysAway + 'd</td><td><span class="tag ' + (e.significance === 'high' ? 'tag-high' : 'tag-med') + '">' + e.significance.toUpperCase() + '</span></td></tr>';
+    }).join('');
+    return '<table><tr><th>Event</th><th>Date</th><th>T-Days</th><th>Sig</th></tr>' + (evRows6 || '<tr><td colspan="4" style="color:var(--muted)">No events ≤90d</td></tr>') + '</table>';
   }
 
   if (pm === 'P7') {
-    const ipo = d.ipoPipeline || [];
-    const ipoRows = ipo.map(p => \`<tr>
-      <td style="font-weight:600">\${p.ticker}</td>
-      <td>\${p.date}</td>
-      <td>T-\${p.daysToIpo}d</td>
-      <td>\${p.sizeUsdBn != null ? '$' + p.sizeUsdBn.toFixed(1) + 'B' : '—'}</td>
-    </tr>\`).join('');
-    const hscColor = d.hscReformStatus === 'met' ? 'var(--green)' : d.hscReformStatus === 'partial' ? 'var(--yellow)' : 'var(--muted)';
-    const dtColor = d.danantaraStatus === 'deployed' ? 'var(--red)' : d.danantaraStatus === 'deploying' ? 'var(--orange)' : 'var(--muted)';
-    return \`
-      <div style="margin-bottom:8px">
-        <span class="det-metric"><span class="lbl">HSC reform:</span><span style="color:\${hscColor}">\${d.hscReformStatus}</span></span>
-        <span class="det-metric"><span class="lbl">Danantara offshore:</span><span style="color:\${dtColor}">\${d.offshoreAum != null ? '$' + d.offshoreAum.toFixed(1) + 'B' : '$0B'} (\${d.danantaraStatus})</span></span>
-        \${d.announcedDate ? '<span class="det-metric"><span class="lbl">Announced:</span>' + d.announcedDate + '</span>' : ''}
-      </div>
-      \${ipo.length > 0 ? \`<table style="margin-bottom:10px">
-        <tr><th>Ticker</th><th>Target Date</th><th>T-Days</th><th>Est. Size</th></tr>
-        \${ipoRows}
-      </table>\` : '<div style="color:var(--muted);margin-bottom:10px">No active IPO pipeline (≤180d).</div>'}
-      <div>
-        <a href="/ownership?tab=network" class="det-link">→ Network (Danantara node)</a>
-        <a href="/ownership?tab=concentration" class="det-link">→ Concentration (BUMN bloc)</a>
-      </div>
-    \`;
+    var ipo7 = d.ipoPipeline || [];
+    var ipoRows7 = ipo7.map(function(p) {
+      return '<tr><td style="font-weight:600">' + p.ticker + '</td><td>' + p.date + '</td><td>T-' + p.daysToIpo + 'd</td><td>' + (p.sizeUsdBn != null ? '$' + p.sizeUsdBn.toFixed(1) + 'B' : '—') + '</td></tr>';
+    }).join('');
+    var hscColor7 = d.hscReformStatus === 'met' ? 'var(--green)' : d.hscReformStatus === 'partial' ? 'var(--yellow)' : 'var(--muted)';
+    var dtColor7 = d.danantaraStatus === 'deployed' ? 'var(--red)' : d.danantaraStatus === 'deploying' ? 'var(--orange)' : 'var(--muted)';
+    return '<div style="margin-bottom:8px">' +
+      '<span class="det-metric"><span class="lbl">HSC reform:</span><span style="color:' + hscColor7 + '">' + d.hscReformStatus + '</span></span>' +
+      '<span class="det-metric"><span class="lbl">Danantara offshore:</span><span style="color:' + dtColor7 + '">' + (d.offshoreAum != null ? '$' + d.offshoreAum.toFixed(1) + 'B' : '$0B') + ' (' + d.danantaraStatus + ')</span></span>' +
+      (d.announcedDate ? '<span class="det-metric"><span class="lbl">Announced:</span>' + d.announcedDate + '</span>' : '') +
+      '</div>' +
+      (ipo7.length > 0 ? '<table style="margin-bottom:10px"><tr><th>Ticker</th><th>Target</th><th>T-Days</th><th>Size</th></tr>' + ipoRows7 + '</table>' : '<div style="color:var(--muted);margin-bottom:10px">No active IPO pipeline (≤180d).</div>') +
+      '<div><a href="/ownership?tab=network" class="det-link">→ Network</a><a href="/ownership?tab=concentration" class="det-link">→ Concentration (BUMN)</a></div>';
   }
 
   return '<span style="color:var(--muted)">No detail for ' + pm + '</span>';
 }
 
-function renderPage(ctx) {
-  const cvClass = CVG_CLASS[ctx.convergenceRisk] || 'cv-moderate';
-  const actorRows = ctx.actors.map(a => \`
-    <tr onclick="toggleDet('\${a.pModule}')" style="cursor:pointer">
-      <td><span class="p-badge" title="Click to expand">\${a.pModule}</span></td>
-      <td>\${a.actor}</td>
-      <td style="color:var(--muted)">\${a.feedsModule}</td>
-      <td class="\${adjColor(a.scoreAdj)}">\${a.scoreAdj > 0 ? '+' + a.scoreAdj : '0'}</td>
-      <td>\${a.cap}</td>
-      <td style="font-size:11px;color:var(--muted)">\${a.status}</td>
-    </tr>
-    <tr class="det-row">
-      <td colspan="6" class="det-row-sep"><div class="det-panel" id="det-\${a.pModule}">\${renderDet(a)}</div></td>
-    </tr>
-  \`).join('');
+// ── Overview tab render ───────────────────────────────────────────────────────
+function renderOverview(ctx) {
+  var cvClass = CVG_CLASS[ctx.convergenceRisk] || 'cv-moderate';
 
-  const focalRows = ctx.focalPointTimeline.map(fp => \`
-    <tr>
-      <td>\${fp.date}</td>
-      <td>\${fp.event}</td>
-      <td><span class="p-badge">\${fp.actor.match(/P\d/)?.[0] ?? '—'}</span></td>
-      <td style="color:var(--muted)">\${fp.module}</td>
-      <td>T-\${fp.daysAway}d</td>
-      <td><span class="tag \${SIG_CLASS[fp.significance] || 'tag-med'}">\${fp.significance.toUpperCase()}</span></td>
-    </tr>
-  \`).join('');
-
-  const substantiveFlags = ctx.allFlags.filter(f =>
-    !f.includes('INDEX EVENTS:') && !f.includes('GLOBAL EVENTS CALENDAR:')
-  );
-  const flagHtml = substantiveFlags.map(f => {
-    const src = f.match(/^\\[([^\\]]+)\\]/)?.[1] ?? '';
-    const body = src ? f.slice(src.length + 2).trim() : f;
-    return \`<div class="flag-line"><span class="flag-src">[\${src}]</span>\${body}</div>\`;
+  var actorRows = ctx.actors.map(function(a) {
+    return '<tr onclick="toggleDet(\'' + a.pModule + '\')" style="cursor:pointer">' +
+      '<td><span class="p-badge" title="Klik expand">' + a.pModule + '</span></td>' +
+      '<td>' + a.actor + '</td>' +
+      '<td style="color:var(--muted)">' + a.feedsModule + '</td>' +
+      '<td class="' + adjColor(a.scoreAdj) + '">' + (a.scoreAdj > 0 ? '+' + a.scoreAdj : '0') + '</td>' +
+      '<td>' + a.cap + '</td>' +
+      '<td style="font-size:11px;color:var(--muted)">' + a.status + '</td>' +
+      '</tr>' +
+      '<tr class="det-row"><td colspan="6" class="det-row-sep"><div class="det-panel" id="det-' + a.pModule + '">' + renderDet(a) + '</div></td></tr>';
   }).join('');
 
-  document.getElementById('main').innerHTML = \`
-    <div class="convergence-banner \${cvClass}">
-      <span>⚑ CONVERGENCE: \${ctx.convergenceRisk.toUpperCase()}</span>
-      <span style="font-size:11px;font-weight:400">\${ctx.activeModules}/7 P-modules active · +\${ctx.totalStrategicAdj}pts total score contribution · \${ctx.date}</span>
-    </div>
+  var focalRows = ctx.focalPointTimeline.map(function(fp) {
+    var pCode = (fp.actor.match(/P\d/) || ['—'])[0];
+    return '<tr><td>' + fp.date + '</td><td>' + fp.event + '</td>' +
+      '<td><span class="p-badge">' + pCode + '</span></td>' +
+      '<td style="color:var(--muted)">' + fp.module + '</td>' +
+      '<td>T-' + fp.daysAway + 'd</td>' +
+      '<td><span class="tag ' + (SIG_CLASS[fp.significance]||'tag-med') + '">' + fp.significance.toUpperCase() + '</span></td></tr>';
+  }).join('');
 
-    <div class="card">
-      <div class="card-title">Summary</div>
-      <div style="font-size:12px;line-height:1.6">\${ctx.personaVINarrative}</div>
-    </div>
+  var substantiveFlags = ctx.allFlags.filter(function(f) {
+    return !f.includes('INDEX EVENTS:') && !f.includes('GLOBAL EVENTS CALENDAR:');
+  });
+  var flagHtml = substantiveFlags.map(function(f) {
+    var m = f.match(/^\[([^\]]+)\]/);
+    var src = m ? m[1] : '';
+    var body = src ? f.slice(src.length + 2).trim() : f;
+    return '<div class="flag-line"><span class="flag-src">[' + src + ']</span>' + body + '</div>';
+  }).join('');
 
-    <div class="card">
-      <div class="card-title">Strategic Actor Score Table (P1–P7) <span style="font-size:9px;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">— klik baris untuk detail ↓</span></div>
-      <table>
-        <thead><tr>
-          <th>Module</th><th>Actor</th><th>Feeds</th>
-          <th>Score Adj</th><th>Cap</th><th>Status</th>
-        </tr></thead>
-        <tbody>\${actorRows}</tbody>
-      </table>
-    </div>
+  var html = '<div class="cv-banner ' + cvClass + '">' +
+    '<span>⚑ CONVERGENCE: ' + ctx.convergenceRisk.toUpperCase() + '</span>' +
+    '<span style="font-size:11px;font-weight:400">' + ctx.activeModules + '/7 P-modules aktif · +' + ctx.totalStrategicAdj + 'pts · ' + ctx.date + '</span>' +
+    '</div>' +
+    '<div class="card"><div class="card-title">Narasi Strategis</div><div style="font-size:12px;line-height:1.6">' + ctx.personaVINarrative + '</div></div>' +
+    '<div class="card"><div class="card-title">Strategic Actor Score Table (P1–P7) <span style="font-size:9px;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">— klik baris untuk detail ↓</span></div>' +
+    '<table><thead><tr><th>Module</th><th>Actor</th><th>Feeds</th><th>Score Adj</th><th>Cap</th><th>Status</th></tr></thead><tbody>' + actorRows + '</tbody></table></div>';
 
-    \${ctx.focalPointTimeline.length > 0 ? \`
-    <div class="card">
-      <div class="card-title">Focal Point Timeline — next 90d (Morris-Shin calendar)</div>
-      <table>
-        <thead><tr><th>Date</th><th>Event</th><th>P</th><th>Module</th><th>T-Days</th><th>Sig</th></tr></thead>
-        <tbody>\${focalRows}</tbody>
-      </table>
-    </div>\` : ''}
+  if (ctx.focalPointTimeline.length > 0) {
+    html += '<div class="card"><div class="card-title">Focal Point Timeline — 90d berikutnya (Morris-Shin)</div>' +
+      '<table><thead><tr><th>Tanggal</th><th>Event</th><th>P</th><th>Module</th><th>T-Days</th><th>Sig</th></tr></thead><tbody>' + focalRows + '</tbody></table></div>';
+  }
+  if (substantiveFlags.length > 0) {
+    html += '<div class="card"><div class="card-title">Strategic Flags (semua P-modules)</div>' + flagHtml + '</div>';
+  }
 
-    \${substantiveFlags.length > 0 ? \`
-    <div class="card">
-      <div class="card-title">Strategic Flags (all P-modules)</div>
-      \${flagHtml}
-    </div>\` : ''}
-  \`;
+  document.getElementById('ov-content').outerHTML = '<div id="ov-content" style="display:flex;flex-direction:column;gap:16px">' + html + '</div>';
 }
 
-async function load() {
+// ── Feature D: Countdown chips ────────────────────────────────────────────────
+function renderCountdown(ctx) {
+  var fps = ctx.focalPointTimeline || [];
+  if (!fps.length) {
+    document.getElementById('cd-chips').innerHTML = '<span style="color:var(--muted)">Tidak ada focal point ≤90d.</span>';
+    return;
+  }
+  var html = '<div class="cd-grid">';
+  fps.forEach(function(fp) {
+    var cls = fp.daysAway <= 7 ? 'cd-urgent' : fp.daysAway <= 14 ? 'cd-soon' : fp.daysAway <= 30 ? 'cd-watch' : 'cd-ok';
+    var dc = fp.daysAway <= 7 ? 'var(--red)' : fp.daysAway <= 14 ? 'var(--orange)' : fp.daysAway <= 30 ? 'var(--yellow)' : 'var(--text)';
+    var pCode = (fp.actor.match(/P\d/) || ['—'])[0];
+    var sigTag = fp.significance === 'high' ? '<span class="tag tag-red">HIGH</span>' : '<span class="tag tag-org">MED</span>';
+    html += '<div class="cd-chip ' + cls + '">' +
+      '<div class="cd-days" style="color:' + dc + '">T-' + fp.daysAway + 'd</div>' +
+      '<div class="cd-label">' + fp.event + '</div>' +
+      '<div style="display:flex;align-items:center;gap:6px;margin-top:6px">' +
+      '<span class="p-badge">' + pCode + '</span>' +
+      '<span style="color:var(--muted);font-size:10px">' + fp.module + '</span>' +
+      sigTag + '</div>' +
+      '<div style="font-size:10px;color:var(--muted);margin-top:4px">' + fp.date + '</div>' +
+      '</div>';
+  });
+  html += '</div>';
+  document.getElementById('cd-chips').innerHTML = html;
+}
+
+// ── Feature E: Cross-P Heatmap ────────────────────────────────────────────────
+function renderHeatmap(ctx) {
+  var fps = ctx.focalPointTimeline || [];
+  var today = new Date();
+
+  // Build set of months covering next 6 months
+  var monthSet = {};
+  for (var mi = 0; mi < 6; mi++) {
+    var d = new Date(today.getFullYear(), today.getMonth() + mi, 1);
+    var mk = d.toISOString().slice(0, 7);
+    monthSet[mk] = true;
+  }
+
+  // For each focal point, bucket by P-module + month
+  var pList = ['P1','P2','P3','P4','P5','P6','P7'];
+  var pNames = { P1:'Struct Pemex', P2:'Rating Agency', P3:'OPEC+', P4:'IMF Art.IV', P5:'Index Events', P6:'Major Events', P7:'BUMN/Dntara' };
+  // matrix[p][month] = count
+  var matrix = {};
+  pList.forEach(function(p) { matrix[p] = {}; });
+
+  fps.forEach(function(fp) {
+    var m = fp.date.slice(0, 7);
+    var pCode = (fp.actor.match(/P\d/) || [null])[0];
+    if (pCode && matrix[pCode]) {
+      matrix[pCode][m] = (matrix[pCode][m] || 0) + 1;
+      monthSet[m] = true;
+    }
+  });
+
+  var months = Object.keys(monthSet).sort();
+
+  var html = '<div class="hm-wrap"><table class="hm-table"><thead><tr><th style="min-width:100px">P-Actor</th>';
+  months.forEach(function(m) { html += '<th>' + m.slice(5) + '/' + m.slice(2, 4) + '</th>'; });
+  html += '</tr></thead><tbody>';
+
+  pList.forEach(function(p) {
+    html += '<tr><td style="font-size:10px;color:var(--muted);padding:2px 4px;white-space:nowrap"><span class="p-badge" style="margin-right:4px">' + p + '</span>' + pNames[p] + '</td>';
+    months.forEach(function(m) {
+      var cnt = matrix[p][m] || 0;
+      var cls = cnt === 0 ? 'hm-0' : cnt === 1 ? 'hm-1' : cnt === 2 ? 'hm-2' : cnt === 3 ? 'hm-3' : 'hm-4';
+      html += '<td class="hm-cell ' + cls + '" title="' + p + ' · ' + m + ' · ' + cnt + ' event">' + (cnt || '') + '</td>';
+    });
+    html += '</tr>';
+  });
+
+  html += '</tbody></table></div>';
+  html += '<div style="margin-top:12px;font-size:10px;color:var(--muted)">Legenda: &nbsp;';
+  ['0=kosong','1=1 event','2=2','3=3','4+=tinggi'].forEach(function(s, i) {
+    var cls = ['hm-0','hm-1','hm-2','hm-3','hm-4'][i];
+    html += '<span class="hm-cell ' + cls + '" style="display:inline-flex;width:auto;padding:1px 6px;border-radius:3px;margin-right:6px">' + s + '</span>';
+  });
+  html += '</div>';
+
+  document.getElementById('hm-container').innerHTML = html;
+}
+
+// ── Feature B: Riwayat Skor (sparklines) ─────────────────────────────────────
+var _histLoaded = false;
+function loadHistory() {
+  if (_histLoaded) return;
+  document.getElementById('hist-container').innerHTML = '<span style="color:var(--muted)">Loading...</span>';
+  fetch('/api/pv/module-scores').then(function(r) { return r.json(); }).then(function(data) {
+    _histLoaded = true;
+    renderHistory(data);
+  }).catch(function(e) {
+    document.getElementById('hist-container').innerHTML = '<span style="color:var(--red)">Error: ' + e.message + '</span>';
+  });
+}
+
+function sparkline(pts, w, h, color) {
+  if (!pts || pts.length < 2) return '<svg width="' + w + '" height="' + h + '"><text x="2" y="' + Math.round(h/2+4) + '" font-size="8" fill="#8b949e">-</text></svg>';
+  var vals = pts.map(function(p) { return p.score; });
+  var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), range = mx - mn || 1;
+  var points = vals.map(function(v, i) {
+    var x = Math.round(i / (vals.length - 1) * w);
+    var y = Math.round((1 - (v - mn) / range) * (h - 2) + 1);
+    return x + ',' + y;
+  }).join(' ');
+  return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" style="display:block"><polyline points="' + points + '" fill="none" stroke="' + color + '" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+}
+
+function renderHistory(data) {
+  var latest = data.latest || {};
+  var histories = data.histories || {};
+  var moduleNames = {
+    bop:'BoP (M1)', sovereign_risk:'Sovereign Risk (M2)', fx_defense:'FX Defense (M3)',
+    commodity_cushion:'Commodity (M4)', commodity:'Commodity (M4)',
+    foreign_flow:'Foreign Flow (M5)', narrative_divergence:'Narrative Div (M6)',
+    asean_rv:'ASEAN RV (M7)', banking:'Banking (M8)', market_stress:'Market Stress (M9)',
+    fiscal:'Fiscal (M10)', domestic_pressure:'Domestic Pressure (M11)',
+    political_risk:'Political Risk (M12)', uln:'ULN (M13)',
+    silent_crisis_detector:'SCD (Composite)'
+  };
+  var pMap = {
+    political_risk:'P1/P6', sovereign_risk:'P2/P4',
+    commodity_cushion:'P3', commodity:'P3',
+    foreign_flow:'P5/P7', narrative_divergence:'P7', fiscal:'P4'
+  };
+
+  var modules = Object.keys(latest);
+  if (!modules.length) {
+    document.getElementById('hist-container').innerHTML = '<span style="color:var(--muted)">Tidak ada data skor di DB (jalankan morning-check dulu).</span>';
+    return;
+  }
+
+  var html = '<div>';
+  modules.forEach(function(mod) {
+    var info = latest[mod];
+    var hist = histories[mod] || [];
+    var sc = info.score || 0;
+    var color = scoreColor(sc);
+    var pLink = pMap[mod] ? '<span class="tag tag-blue" style="font-size:9px">' + pMap[mod] + '</span>' : '';
+    // compute trend: compare last vs first in history
+    var trend = '';
+    if (hist.length >= 7) {
+      var recent = hist.slice(-3).reduce(function(a,b) { return a + b.score; }, 0) / 3;
+      var older  = hist.slice(-14, -11).reduce(function(a,b) { return a + b.score; }, 0) / 3 || recent;
+      var delta = recent - older;
+      trend = delta > 3 ? '<span style="color:var(--red)">↑</span>' : delta < -3 ? '<span style="color:var(--green)">↓</span>' : '<span style="color:var(--muted)">→</span>';
+    }
+    html += '<div class="spark-row">' +
+      '<div class="spark-lbl" title="' + mod + '">' + (moduleNames[mod] || mod) + '</div>' +
+      '<div>' + sparkline(hist, 200, 24, color) + '</div>' +
+      '<div class="spark-val" style="color:' + color + '">' + sc + ' ' + pLink + '</div>' +
+      '<div class="spark-trend">' + trend + '</div>' +
+      '</div>';
+  });
+  html += '</div><div style="margin-top:10px;font-size:10px;color:var(--muted)">Tren: ↑ naik ·  ↓ turun ·  → stabil (avg 3d terakhir vs avg hari ke-11-14). Tag biru = P-module terkait.</div>';
+
+  document.getElementById('hist-container').innerHTML = html;
+}
+
+// ── Feature C: Kredibilitas Kebijakan ─────────────────────────────────────────
+var _credLoaded = false;
+function loadCred() {
+  if (_credLoaded) return;
+  document.getElementById('cred-container').innerHTML = '<span style="color:var(--muted)">Loading...</span>';
+  fetch('/api/pv/credibility').then(function(r) { return r.json(); }).then(function(data) {
+    _credLoaded = true;
+    renderCred(data);
+  }).catch(function(e) {
+    document.getElementById('cred-container').innerHTML = '<span style="color:var(--red)">Error: ' + e.message + '</span>';
+  });
+}
+
+function renderCred(items) {
+  if (!items || !items.length) {
+    document.getElementById('cred-container').innerHTML = '<span style="color:var(--muted)">Tidak ada data announcement_outcomes di DB.</span>';
+    return;
+  }
+  var labels = {
+    bi_rate:'BI Moneter — Rate Guidance', kemenkeu_fiscal:'Kemenkeu — Deficit Ceiling',
+    esdm_bbm:'ESDM BBM — Hike Announcement', kemenkeu_mbg:'Kemenkeu MBG — Policy Commit'
+  };
+  var pLinks = {
+    bi_rate:'P2', kemenkeu_fiscal:'P4', esdm_bbm:'P3/P11', kemenkeu_mbg:'P4'
+  };
+  var html = '';
+  items.forEach(function(item) {
+    var priorObj = item.prior;
+    var priorVal = priorObj ? (typeof priorObj === 'object' ? priorObj.priorProbability : priorObj) : null;
+    var sampleN = (priorObj && priorObj.sampleSize) || item.n;
+    var pct = priorVal != null ? Math.round(priorVal * 100) : null;
+    var color = pct == null ? 'var(--muted)' : pct >= 60 ? 'var(--green)' : pct >= 40 ? 'var(--yellow)' : 'var(--red)';
+    var label = labels[item.key] || (item.institution + ' · ' + item.type);
+    var pLink = pLinks[item.key] ? '<span class="tag tag-blue" style="margin-left:6px;font-size:9px">' + pLinks[item.key] + '</span>' : '';
+    var barPct = pct != null ? pct : 0;
+    html += '<div class="cred-row">' +
+      '<div class="cred-name">' + label + pLink + '</div>' +
+      '<div class="cred-bar-wrap"><div class="cred-bar" style="width:' + barPct + '%;background:' + color + '"></div></div>' +
+      '<div class="cred-pct" style="color:' + color + '">' + (pct != null ? pct + '%' : '—') + '</div>' +
+      '<div class="cred-n">n=' + sampleN + '</div>' +
+      '</div>';
+  });
+  document.getElementById('cred-container').innerHTML = html;
+}
+
+// ── Feature A: War Room (Analog Library) ──────────────────────────────────────
+var _warLoaded = false;
+function loadWar() {
+  if (_warLoaded) return;
+  document.getElementById('war-container').innerHTML = '<span style="color:var(--muted)">Loading...</span>';
+  fetch('/api/pv/theses').then(function(r) { return r.json(); }).then(function(data) {
+    _warLoaded = true;
+    _allTheses = Array.isArray(data) ? data : [];
+    filterWar();
+  }).catch(function(e) {
+    document.getElementById('war-container').innerHTML = '<span style="color:var(--red)">Error: ' + e.message + '</span>';
+  });
+}
+
+var pKeywords = {
+  P1: ['political','prabowo','presiden','kabinet','reshuffle','gibran','tripartite'],
+  P2: ['rating','fitch','moody','s&p','downgrade','sovereign','cds'],
+  P3: ['opec','brent','oil','minyak','icp','crude','esdm','bbm'],
+  P4: ['imf','article iv','fcl','gdp growth'],
+  P5: ['msci','index','ftse','lq45','rebalancing','outflow'],
+  P6: ['g20','g7','davos','jackson hole','asean summit'],
+  P7: ['danantara','bumn','privatisasi','ipo','hsc','offshore']
+};
+
+function filterWar() {
+  if (!_allTheses.length) return;
+  var pFilter = document.getElementById('war-p').value;
+  var sFilter = document.getElementById('war-s').value;
+  var filtered = _allTheses.filter(function(t) {
+    if (sFilter && t.status !== sFilter) return false;
+    if (!pFilter) return true;
+    var kws = pKeywords[pFilter] || [];
+    var text = ((t.primaryDivergence||'') + ' ' + (t.thesisStatement||'') + ' ' + (t.notes||'')).toLowerCase();
+    return kws.some(function(k) { return text.indexOf(k) >= 0; });
+  });
+  document.getElementById('war-count').textContent = filtered.length + ' analog';
+  renderWar(filtered);
+}
+
+function renderWar(theses) {
+  if (!theses.length) {
+    document.getElementById('war-container').innerHTML = '<span style="color:var(--muted)">Tidak ada thesis cocok filter.</span>';
+    return;
+  }
+  var html = '<table><thead><tr>' +
+    '<th>#</th><th>Divergence / Thesis</th><th>Status</th><th>Tanggal</th>' +
+    '<th>Pred CDS</th><th>Actual CDS</th><th>Pred IDR</th><th>Actual IDR</th><th>EV Est</th>' +
+    '</tr></thead><tbody>';
+  theses.forEach(function(t) {
+    var sc = t.status || 'armed';
+    var scClass = sc === 'triggered' ? 'wr-triggered' : sc === 'killed' ? 'wr-killed' : sc === 'closed' ? 'wr-closed' : 'wr-armed';
+    var title = (t.primaryDivergence || t.thesisStatement || 'Thesis #' + t.id).slice(0, 65);
+    var dateStr = (t.thesisDate || t.createdAt || '').slice(0, 10);
+    var predCds = t.predictedCdsBps != null ? t.predictedCdsBps.toFixed(0) + 'bps' : '—';
+    var actCds = t.actualCdsBps != null ? t.actualCdsBps.toFixed(0) + 'bps' : '—';
+    var predIdr = t.predictedUsdidr != null ? t.predictedUsdidr.toFixed(0) : '—';
+    var actIdr = t.actualUsdidr != null ? t.actualUsdidr.toFixed(0) : '—';
+    var ev = t.evEstimate != null ? (t.evEstimate >= 0 ? '+' : '') + t.evEstimate.toFixed(1) + '%' : '—';
+    var evColor = t.evEstimate != null ? (t.evEstimate >= 5 ? 'var(--green)' : t.evEstimate >= 0 ? 'var(--yellow)' : 'var(--red)') : 'var(--muted)';
+    var ksTag = t.killedAt ? ' <span class="tag tag-red" style="font-size:9px">KS</span>' : '';
+    html += '<tr>' +
+      '<td style="color:var(--muted)">' + t.id + '</td>' +
+      '<td style="font-size:11px">' + title + ksTag + '</td>' +
+      '<td><span class="' + scClass + '" style="font-weight:600">' + sc.toUpperCase() + '</span></td>' +
+      '<td style="color:var(--muted)">' + dateStr + '</td>' +
+      '<td style="color:var(--muted)">' + predCds + '</td>' +
+      '<td>' + actCds + '</td>' +
+      '<td style="color:var(--muted)">' + predIdr + '</td>' +
+      '<td>' + actIdr + '</td>' +
+      '<td style="color:' + evColor + ';font-weight:600">' + ev + '</td>' +
+      '</tr>';
+  });
+  html += '</tbody></table>';
+
+  var triggered = theses.filter(function(t) { return t.status === 'triggered' || t.status === 'closed'; });
+  html += '<div style="margin-top:10px;font-size:10px;color:var(--muted)">' +
+    theses.length + ' analog · ' + triggered.length + ' triggered/closed · KS = kill switch fired</div>';
+
+  document.getElementById('war-container').innerHTML = html;
+}
+
+// ── Feature F: Kepemilikan Bridge ─────────────────────────────────────────────
+var _mktLoaded = false;
+function loadMarket() {
+  if (_mktLoaded) return;
+  _mktLoaded = true;
+  document.getElementById('mkt-coord-body').innerHTML = '<span style="color:var(--muted)">Loading...</span>';
+  document.getElementById('mkt-divg-body').innerHTML  = '<span style="color:var(--muted)">Loading...</span>';
+  Promise.all([
+    fetch('/api/ownership/coordination-score').then(function(r) { return r.json(); }),
+    fetch('/api/ownership/state-foreign-divergence').then(function(r) { return r.json(); })
+  ]).then(function(res) {
+    renderCoord(res[0]);
+    renderDivg(res[1]);
+  }).catch(function(e) {
+    var msg = '<span style="color:var(--red)">Error: ' + e.message + '</span>';
+    document.getElementById('mkt-coord-body').innerHTML = msg;
+    document.getElementById('mkt-divg-body').innerHTML  = msg;
+  });
+}
+
+function renderCoord(coord) {
+  if (!coord || coord.error) {
+    document.getElementById('mkt-coord-body').innerHTML = '<span style="color:var(--muted)">No coordination data.</span>';
+    return;
+  }
+  var sc = coord.coordinationScore || 0;
+  var color = sc >= 70 ? 'var(--red)' : sc >= 50 ? 'var(--orange)' : sc >= 30 ? 'var(--yellow)' : 'var(--green)';
+  var pLink = '<span class="tag tag-blue" style="margin-left:6px">P5 / P7</span>';
+  var html = '<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px">' +
+    '<div style="font-size:28px;font-weight:700;color:' + color + '">' + sc + '</div>' +
+    '<div><div style="font-size:11px">' + (coord.level||'').toUpperCase() + ' coordination' + pLink + '</div>' +
+    '<div style="color:var(--muted);font-size:10px">' + coord.date + ' · ' + (coord.flagCount||0) + ' flags · ' + (coord.watchTickerFlags||0) + ' watch-ticker</div></div>' +
+    '</div>';
+  if (coord.watchTickers && coord.watchTickers.length) {
+    html += '<div style="margin-bottom:8px;font-size:11px"><span class="lbl" style="color:var(--muted)">Watch tickers flagged: </span>' +
+      coord.watchTickers.map(function(t) { return '<span class="tag tag-org" style="margin-right:4px">' + t + '</span>'; }).join('') + '</div>';
+  }
+  if (coord.signals && coord.signals.length) {
+    html += '<div style="font-size:10px;color:var(--muted)">' + coord.signals.join(' · ') + '</div>';
+  }
+  document.getElementById('mkt-coord-body').innerHTML = html;
+}
+
+function renderDivg(rows) {
+  if (!rows || !rows.length) {
+    document.getElementById('mkt-divg-body').innerHTML = '<span style="color:var(--muted)">No divergence signals today.</span>';
+    return;
+  }
+  var html = '<table><thead><tr><th>Emiten</th><th>State +</th><th>Foreign −</th><th>Score</th><th>P-Signal</th></tr></thead><tbody>';
+  rows.slice(0, 15).forEach(function(r) {
+    var sc2 = r.score || 0;
+    var c = sc2 >= 60 ? 'var(--red)' : sc2 >= 40 ? 'var(--orange)' : 'var(--yellow)';
+    var pSig = sc2 >= 60 ? 'P7 DIM' : sc2 >= 40 ? 'P7 watch' : 'P5';
+    html += '<tr>' +
+      '<td style="font-weight:600">' + r.share_code + '</td>' +
+      '<td style="color:var(--green)">' + (r.state_count||0) + '</td>' +
+      '<td style="color:var(--red)">' + (r.foreign_count||0) + '</td>' +
+      '<td style="color:' + c + ';font-weight:600">' + sc2 + '</td>' +
+      '<td><span class="tag tag-blue">' + pSig + '</span></td></tr>';
+  });
+  html += '</tbody></table>';
+  if (rows.length > 15) html += '<div style="color:var(--muted);font-size:10px;margin-top:6px">+' + (rows.length-15) + ' lainnya (buka /ownership → Anomalies)</div>';
+  document.getElementById('mkt-divg-body').innerHTML = html;
+}
+
+// ── Bootstrap ─────────────────────────────────────────────────────────────────
+async function init() {
   try {
-    const ctx = await fetch('/api/strategic-context').then(r => r.json());
-    if (ctx.error) throw new Error(ctx.error);
-    document.getElementById('status').textContent = 'Updated ' + ctx.date;
-    renderPage(ctx);
+    _ctx = await fetch('/api/strategic-context').then(function(r) { return r.json(); });
+    if (_ctx.error) throw new Error(_ctx.error);
+    document.getElementById('status').textContent = 'Updated ' + _ctx.date;
+    renderOverview(_ctx);
   } catch (e) {
-    document.getElementById('main').innerHTML =
-      '<div style="color:var(--red);padding:20px">Error: ' + e.message + '</div>';
+    document.getElementById('ov-content').innerHTML = '<div style="color:var(--red);padding:20px">Error: ' + e.message + '</div>';
     document.getElementById('status').textContent = 'Error';
   }
 }
-load();
+init();
 </script>
 </body>
 </html>
@@ -5000,7 +5437,7 @@ const OWNERSHIP_HTML = `<!DOCTYPE html>
   <a href="/">Dashboard</a>
   <a href="/rr">R&R</a>
   <a href="/bs">Big Short</a>
-  <a href="/pv">Persona VI</a>
+  <a href="/pv">DALANG</a>
   <a href="/ownership" class="active">Shareholder Intel</a>
 </nav>
 
@@ -6840,7 +7277,7 @@ const server = Bun.serve({
       }
     }
 
-    // ── Persona VI routes ─────────────────────────────────────────────────────
+    // ── DALANG routes ─────────────────────────────────────────────────────────
 
     if (url.pathname === '/pv') {
       return new Response(PV_HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -6853,6 +7290,44 @@ const server = Bun.serve({
       } catch (e) {
         return Response.json({ error: String(e) }, { status: 500 });
       }
+    }
+
+    if (url.pathname === '/api/pv/module-scores') {
+      try {
+        const latest = await getLatestModuleScores();
+        const moduleList = Object.keys(latest);
+        const histories: Record<string, { date: string; score: number }[]> = {};
+        await Promise.all(moduleList.map(async m => {
+          histories[m] = await getModuleScoreHistory(m, 84);
+        }));
+        return Response.json({ latest, histories });
+      } catch (e) { return Response.json({ error: String(e) }, { status: 500 }); }
+    }
+
+    if (url.pathname === '/api/pv/credibility') {
+      try {
+        const checks = [
+          { key: 'bi_rate',          institution: 'bi_monetary',      type: 'rate_guidance' },
+          { key: 'kemenkeu_fiscal',  institution: 'kemenkeu_fiscal',  type: 'deficit_ceiling' },
+          { key: 'esdm_bbm',         institution: 'esdm_bbm',         type: 'bbm_hike' },
+          { key: 'kemenkeu_mbg',     institution: 'kemenkeu_mbg',     type: 'policy_commitment' },
+        ];
+        const results = await Promise.all(checks.map(async c => {
+          const [prior, records] = await Promise.all([
+            computeCredibilityPrior(c.institution, c.type, 730),
+            getAnnouncementOutcomes(c.institution, c.type, 730),
+          ]);
+          return { ...c, prior, n: records.length };
+        }));
+        return Response.json(results);
+      } catch (e) { return Response.json({ error: String(e) }, { status: 500 }); }
+    }
+
+    if (url.pathname === '/api/pv/theses') {
+      try {
+        const theses = await getAllTheses(30);
+        return Response.json(theses);
+      } catch (e) { return Response.json({ error: String(e) }, { status: 500 }); }
     }
 
     // ── Ownership routes ──────────────────────────────────────────────────────
