@@ -13,6 +13,7 @@ import { fetchUst10y } from './sources/yahoo-macro.js';
 import type { AlertLevel, IndicatorSnapshot, ModuleScoreCard, MacroDataPoint } from './types.js';
 import { getFreshPoint, stalenessFlag } from './freshness.js';
 import { computeRatingAgencyStructure, type RatingAgencyStructure } from './rating-agency-monitor.js';
+import { computeImfArticleIvStructure, type ImfArticleIvStructure } from './imf-article-iv-monitor.js';
 
 export const SOVEREIGN_RISK_DESCRIPTION = `
 MACRO INTELLIGENCE — Sovereign Risk Engine (Module 2)
@@ -67,7 +68,8 @@ interface SovereignOutput {
   termPremium: ReturnType<typeof computeTermPremium> | null;
   sbnUstSpread: number | null;  // SBN 10Y − UST 10Y; narrowing = outflow risk
   ust10y: number | null;
-  ratingAgency: RatingAgencyStructure;  // Persona VI strategic feed
+  ratingAgency: RatingAgencyStructure;  // Persona VI strategic feed (P2)
+  imfArticleIv: ImfArticleIvStructure;  // Persona VI strategic feed (P4)
   narrative: string;
 }
 
@@ -276,10 +278,10 @@ export async function runSovereignRiskEngine(): Promise<SovereignOutput> {
     fiscalCredibilityIndex = 50;
   }
 
-  // Rating Agency Monitor (P2 Strategic Actor Registry) — M2 score adjustment + Persona VI feed
-  // Run after CDS level known; score applied before alertLevel; flags appended after const flags.
+  // Rating Agency Monitor (P2) + IMF Article IV Monitor (P4) — strategic actor feeds
   const ratingAgency = await computeRatingAgencyStructure(currentCds?.value ?? 80);
-  sovereignRiskScore = Math.min(100, sovereignRiskScore + ratingAgency.scoreAdj);
+  const imfArticleIv = computeImfArticleIvStructure();
+  sovereignRiskScore = Math.min(100, sovereignRiskScore + ratingAgency.scoreAdj + imfArticleIv.scoreAdjM2);
 
   // BI yield policy: set BI_BUYS_LONG_SBN=false when BI explicitly abstains from 10Y+ purchases
   // (yield control abandoned — APBN funding cost rises without BI backstop → yield spiral risk)
@@ -289,6 +291,7 @@ export async function runSovereignRiskEngine(): Promise<SovereignOutput> {
   const alertLevel = alertFromScore(sovereignRiskScore);
   const flags = detectFlags(validSnapshots);
   for (const f of ratingAgency.flags) flags.push(f);
+  for (const f of imfArticleIv.flags) flags.push(f);
 
   // Freshness gate — M2's primary inputs are daily-scraped; scraper failure goes silent otherwise
   const [freshCds, freshSbn] = await Promise.all([
@@ -350,6 +353,7 @@ export async function runSovereignRiskEngine(): Promise<SovereignOutput> {
     sbnUstSpread,
     ust10y: currentUst10y?.value ?? null,
     ratingAgency,
+    imfArticleIv,
     narrative,
   };
 }
@@ -418,6 +422,19 @@ function formatOutput(output: SovereignOutput & { termPremium: ReturnType<typeof
     `| **M2 Score Adj** | — | — | — | — | **+${output.ratingAgency.scoreAdj}** |`,
     ``,
     `**Lag Model:** CDS ${output.ratingAgency.lagModel.cdsImpliedRating} implied (${output.ratingAgency.lagModel.cdsImpliedScore}) vs agencies avg ${output.ratingAgency.lagModel.avgActualScore} — ${output.ratingAgency.lagModel.lagCategory}${output.ratingAgency.lagModel.dimRiskEstimate ? ` | DIM risk: ${output.ratingAgency.lagModel.dimRiskEstimate}` : ''}`,
+    ``,
+    `## IMF Article IV Monitor (Strategic Actor P4)`,
+    `| Field | Value |`,
+    `|-------|-------|`,
+    `| Last Report | ${output.imfArticleIv.lastReportDate ?? 'unknown'} |`,
+    `| Next Consultation | ~${output.imfArticleIv.nextConsultDate} (${output.imfArticleIv.daysToNextConsult !== null ? output.imfArticleIv.daysToNextConsult + 'd' : '?'} away) |`,
+    `| Next Board Approval | ~${output.imfArticleIv.nextReportDate} |`,
+    `| Fiscal Assessment | ${output.imfArticleIv.fiscalAssessment.toUpperCase()} |`,
+    `| GDP Growth Forecast | ${output.imfArticleIv.gdpGrowthForecast?.toFixed(1) ?? 'n/a'}% |`,
+    `| Deficit Forecast | ${output.imfArticleIv.fiscalDeficitForecast?.toFixed(1) ?? 'n/a'}% GDP |`,
+    `| FCL Eligible | ${output.imfArticleIv.fclEligible ? 'Yes (implicit $20-30B backstop)' : 'No'} |`,
+    `| FCL Requested | ${output.imfArticleIv.fclRequested ? '⚠️ YES (distress signal)' : 'No'} |`,
+    `| M2 Score Adj | ${output.imfArticleIv.scoreAdjM2 >= 0 ? '+' : ''}${output.imfArticleIv.scoreAdjM2} |`,
     ``,
     `## Data Quality`,
     bloombergAvailable() ? '- Bloomberg: CONNECTED (CDS, SBN yield, EMBI)' : '- Bloomberg: not configured — CDS/EMBI unavailable',

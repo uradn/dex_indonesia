@@ -29,6 +29,7 @@ import { fetchTkdRealisasi, fetchBpdEquityProxy } from './sources/djpk.js';
 import { fetchFiscalRhetoricExa, fetchFiscalRhetoricTavily } from './sources/fiscal-rhetoric.js';
 import type { FiscalRhetoricResult } from './sources/fiscal-rhetoric.js';
 import { fetchPertaminaFinancing, scorePertaminaFinancing } from './sources/pertamina-financing.js';
+import { computeImfArticleIvStructure, type ImfArticleIvStructure } from './imf-article-iv-monitor.js';
 import type { AlertLevel } from './types.js';
 
 export const FISCAL_DESCRIPTION = `
@@ -358,6 +359,8 @@ interface FiscalOutput {
   bpdEquityStress: boolean;
   bpdBjbrReturnPct: number | null;
   bpdBjtmReturnPct: number | null;
+  // IMF Article IV strategic feed (P4)
+  imfArticleIv: ImfArticleIvStructure;
   // Alerts
   revenueShortfall: boolean;
   spendingOverrun: boolean;
@@ -690,6 +693,10 @@ export async function runFiscalEngine(): Promise<FiscalOutput> {
     stressScore = Math.min(100, stressScore + pertaminaScore.score);
   }
 
+  // IMF Article IV Monitor (P4) — strategic feed for M10 fiscal score + Persona VI
+  const imfArticleIv = computeImfArticleIvStructure();
+  stressScore = Math.min(100, stressScore + imfArticleIv.scoreAdjM10);
+
   const alert = alertFromScore(stressScore) as AlertLevel;
 
   // Persist projected deficit % GDP so dashboard can chart trajectory over time
@@ -708,6 +715,7 @@ export async function runFiscalEngine(): Promise<FiscalOutput> {
   const deficitRisk = projectedDeficitPctGdp !== null && projectedDeficitPctGdp > 3.0;
 
   const flags: string[] = [];
+  for (const f of imfArticleIv.flags) flags.push(f);
 
   // Freshness gate — APBN monthly data lags ~35d after month-end; subsidi quarterly.
   // Stale inputs mean deficit/subsidi projections are based on outdated realisasi.
@@ -902,6 +910,7 @@ export async function runFiscalEngine(): Promise<FiscalOutput> {
     barroGordon,
     calvoDebtTrap,
     multiplierRegime, rateGap, growthGap,
+    imfArticleIv,
     revenueShortfall, spendingOverrun, deficitRisk,
     flags, narrative,
   };
