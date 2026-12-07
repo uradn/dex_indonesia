@@ -28,6 +28,7 @@ import YahooFinance from 'yahoo-finance2';
 import { execSync } from 'node:child_process';
 import { upsertPoints, getLatestPoint } from '../src/tools/macro/time-series-db.js';
 import { fetchIdxForeignNetFlow } from '../src/tools/macro/sources/idx.js';
+import { getOwnershipFlagDiff } from '../src/tools/ownership/ownership-db.js';
 import type { MacroDataPoint } from '../src/tools/macro/types.js';
 
 const TODAY = () => new Date().toISOString().slice(0, 10);
@@ -141,6 +142,24 @@ async function main() {
         );
       }
     }
+  }
+
+  // --- Ownership flag diff alert ---
+  try {
+    const diff = await getOwnershipFlagDiff(2.0);
+    if (diff) {
+      const deltaCount = diff.newFlags.length - diff.resolvedFlags.length;
+      console.log(`Ownership flag diff (${diff.prevDate} → ${diff.date}): +${diff.newFlags.length} new, -${diff.resolvedFlags.length} resolved, net ${deltaCount > 0 ? '+' : ''}${deltaCount}, ${diff.persistentCount} persistent`);
+      if (diff.newFlags.length > 10 || Math.abs(deltaCount) > 15) {
+        const sign = deltaCount > 0 ? '+' : '';
+        notify(
+          `⚠️ Ownership Flags: ${sign}${deltaCount} net change`,
+          `${diff.newFlags.length} new · ${diff.resolvedFlags.length} resolved · ${diff.date}`,
+        );
+      }
+    }
+  } catch (e) {
+    console.log(`Ownership flag diff error: ${String(e).slice(0, 60)}`);
   }
 
   console.log('\nDone.');

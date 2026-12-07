@@ -900,6 +900,187 @@ export async function getKnownVsDarkForeign(): Promise<{
 
 // M5 supplementary signal: institutional foreign flow quality score 0-100.
 // Higher = more concerning (dark foreign rising, known AM exiting).
+// ── Flag velocity: anomaly counts per emiten across last 5 snapshots ─────────
+
+export async function getFlagVelocity(codes?: string[]): Promise<{
+  share_code: string;
+  velocity: { date: string; anomalyCount: number }[];
+  trend: 'escalating' | 'stable' | 'resolving';
+  latestCount: number;
+  prevCount: number;
+}[]> {
+  const db = await openOwnershipDb();
+  const dates = db.query<{ date: string }>(
+    `SELECT DISTINCT date FROM ownership_delta ORDER BY date DESC LIMIT 5`,
+  ).all().map(r => r.date).reverse();
+  if (dates.length < 2) return [];
+
+  const datePh = dates.map(() => '?').join(',');
+  const params: unknown[] = [...dates];
+  let codeSql = '';
+  if (codes && codes.length) {
+    codeSql = `AND share_code IN (${codes.map(() => '?').join(',')})`;
+    params.push(...codes);
+  }
+
+  const rows = db.query<{ date: string; share_code: string; cnt: number }>(
+    `SELECT date, share_code, COUNT(*) as cnt
+     FROM ownership_delta
+     WHERE date IN (${datePh})
+       AND (event IN ('NEW','EXIT') OR ABS(COALESCE(delta_pct,0)) >= 2.0)
+       ${codeSql}
+     GROUP BY date, share_code
+     ORDER BY share_code, date`,
+  ).all(...params);
+
+  const byCode = new Map<string, { date: string; anomalyCount: number }[]>();
+  for (const r of rows) {
+    if (!byCode.has(r.share_code)) byCode.set(r.share_code, []);
+    byCode.get(r.share_code)!.push({ date: r.date, anomalyCount: r.cnt });
+  }
+
+  return [...byCode.entries()].map(([share_code, velocity]) => {
+    const latestCount = velocity.at(-1)?.anomalyCount ?? 0;
+    const prevCount = velocity.at(-2)?.anomalyCount ?? 0;
+    const trend: 'escalating' | 'stable' | 'resolving' =
+      latestCount > prevCount ? 'escalating' :
+      latestCount < prevCount ? 'resolving' : 'stable';
+    return { share_code, velocity, trend, latestCount, prevCount };
+  });
+}
+
+// ── Flag diff: compare 2 most recent ownership snapshots ─────────────────────
+
+export async function getOwnershipFlagDiff(minDelta = 2.0): Promise<{
+  date: string;
+  prevDate: string;
+  newFlags: { share_code: string; investor_name: string; event: string }[];
+  resolvedFlags: { share_code: string; investor_name: string }[];
+  persistentCount: number;
+  totalCurrent: number;
+  totalPrev: number;
+  deltaCount: number;
+} | null> {
+  const db = await openOwnershipDb();
+  const dates = db.query<{ date: string }>(
+    `SELECT DISTINCT date FROM ownership_delta ORDER BY date DESC LIMIT 2`,
+  ).all().map(r => r.date);
+  if (dates.length < 2) return null;
+  const [date, prevDate] = dates;
+
+  type FlagRow = { share_code: string; investor_name: string; event: string };
+  const currFlags = db.query<FlagRow>(
+    `SELECT share_code, investor_name, event FROM ownership_delta
+     WHERE date = ? AND (event IN ('NEW','EXIT') OR ABS(COALESCE(delta_pct,0)) >= ?)
+     ORDER BY share_code, investor_name`,
+  ).all(date, minDelta);
+  const prevFlags = db.query<FlagRow>(
+    `SELECT share_code, investor_name, event FROM ownership_delta
+     WHERE date = ? AND (event IN ('NEW','EXIT') OR ABS(COALESCE(delta_pct,0)) >= ?)
+     ORDER BY share_code, investor_name`,
+  ).all(prevDate, minDelta);
+
+  const prevSet = new Set(prevFlags.map(r => `${r.share_code}|${r.investor_name}`));
+  const currSet = new Set(currFlags.map(r => `${r.share_code}|${r.investor_name}`));
+
+  const newFlags = currFlags.filter(r => !prevSet.has(`${r.share_code}|${r.investor_name}`));
+  const resolvedFlags = prevFlags.filter(r => !currSet.has(`${r.share_code}|${r.investor_name}`));
+  const persistentCount = currFlags.filter(r => prevSet.has(`${r.share_code}|${r.investor_name}`)).length;
+
+  return {
+    date, prevDate, newFlags, resolvedFlags, persistentCount,
+    totalCurrent: currFlags.length,
+    totalPrev: prevFlags.length,
+    deltaCount: currFlags.length - prevFlags.length,
+  };
+}
+
+// ── Coordination score (Game Theory: Morris-Shin + cascade + wash/state) ──────
+
+export async function getCoordinationScore(watchTickers: string[] = []): Promise<{
+  score: number;
+  maxScore: 80;
+  factors: {
+    watchTickerFlags: { share_code: string; event: string }[];
+    cascadeEvents: { share_code: string; foreignExitCount: number; investors: string[] }[];
+    washStateOverlap: { share_code: string; issuer_name: string; washScore: number }[];
+  };
+  flags: string[];
+  date: string;
+}> {
+  const db = await openOwnershipDb();
+  const latestDate = (await getAvailableDates()).at(-1);
+  const empty = { score: 0, maxScore: 80 as const, factors: { watchTickerFlags: [], cascadeEvents: [], washStateOverlap: [] }, flags: [], date: '' };
+  if (!latestDate) return empty;
+
+  // 1. Morris-Shin: anomalies on P5 watch tickers (index removal × ownership anomaly)
+  const watchTickerFlags: { share_code: string; event: string }[] = [];
+  if (watchTickers.length > 0) {
+    const ph = watchTickers.map(() => '?').join(',');
+    db.query<{ share_code: string; event: string }>(
+      `SELECT DISTINCT share_code, event FROM ownership_delta
+       WHERE date = ? AND share_code IN (${ph})
+         AND (event IN ('NEW','EXIT') OR ABS(COALESCE(delta_pct,0)) >= 2.0)
+       ORDER BY share_code`,
+    ).all(latestDate, ...watchTickers).forEach(r => watchTickerFlags.push(r));
+  }
+
+  // 2. Information cascade: 3+ foreign investors all EXIT/DECREASE on same emiten/date
+  const cascadeRows = db.query<{ share_code: string; investor_name: string }>(
+    `SELECT d.share_code, d.investor_name
+     FROM ownership_delta d
+     JOIN idx_shareholders s ON s.date = d.date
+       AND s.share_code = d.share_code AND s.investor_name = d.investor_name
+     WHERE d.date = ? AND d.event IN ('EXIT','DECREASE') AND s.local_foreign = 'A'
+     ORDER BY d.share_code`,
+  ).all(latestDate);
+
+  const byEmiten = new Map<string, string[]>();
+  for (const r of cascadeRows) {
+    if (!byEmiten.has(r.share_code)) byEmiten.set(r.share_code, []);
+    byEmiten.get(r.share_code)!.push(r.investor_name);
+  }
+  const cascadeEvents = [...byEmiten.entries()]
+    .filter(([, invs]) => invs.length >= 3)
+    .map(([share_code, invs]) => ({ share_code, foreignExitCount: invs.length, investors: invs.slice(0, 5) }))
+    .sort((a, b) => b.foreignExitCount - a.foreignExitCount)
+    .slice(0, 10);
+
+  // 3. Benabou-Tirole wash+state: wash-flagged emiten where state-entity also has BUY anomaly
+  const stateLike = STATE_KEYWORDS.map(() => `investor_name LIKE ?`).join(' OR ');
+  const stateAnomalyCodes = new Set(
+    db.query<{ share_code: string }>(
+      `SELECT DISTINCT share_code FROM ownership_delta
+       WHERE date = ? AND (event IN ('NEW','INCREASE') OR COALESCE(delta_pct,0) >= 1.0)
+         AND (${stateLike})`,
+    ).all(latestDate, ...STATE_KEYWORDS.map(k => `%${k}%`)).map(r => r.share_code),
+  );
+
+  const washRows = await getWashScreener(latestDate, 20);
+  const washStateOverlap = washRows
+    .filter(r => stateAnomalyCodes.has(r.share_code))
+    .map(r => ({ share_code: r.share_code, issuer_name: r.issuer_name, washScore: r.wash_score }))
+    .slice(0, 5);
+
+  // Score
+  const wtScore    = Math.min(30, watchTickerFlags.length * 10);
+  const cascScore  = Math.min(30, cascadeEvents.length * 15);
+  const washScore  = Math.min(20, washStateOverlap.length * 10);
+  const score      = Math.min(80, wtScore + cascScore + washScore);
+
+  const flags: string[] = [];
+  if (watchTickerFlags.length > 0)
+    flags.push(`[Morris-Shin] ${watchTickerFlags.length} anomali pada P5 watch tickers (${watchTickerFlags.map(r => r.share_code).join(', ')}) — index removal × ownership anomali = dual coordination focal point. +${wtScore}`);
+  if (cascadeEvents.length > 0)
+    flags.push(`[Information Cascade] ${cascadeEvents.length} emiten 3+ foreign EXIT/DECREASE same date — top: ${cascadeEvents[0].share_code} (${cascadeEvents[0].foreignExitCount} investors). Bikhchandani: rational herding on common signal. +${cascScore}`);
+  if (washStateOverlap.length > 0)
+    flags.push(`[Benabou-Tirole] ${washStateOverlap.length} wash-flagged emiten + state-entity BUY (${washStateOverlap.map(r => r.share_code).join(', ')}) — state-directed price support. Acemoglu-Robinson principal-agent. +${washScore}`);
+  if (!flags.length)
+    flags.push('No coordination pattern detected — anomali bersifat idiosyncratic (normal rebalancing / corporate event).');
+
+  return { score, maxScore: 80, factors: { watchTickerFlags, cascadeEvents, washStateOverlap }, flags, date: latestDate };
+}
+
 export async function getInstitutionalFlowSignal(): Promise<{
   score: number;
   dark_ratio_latest: number;

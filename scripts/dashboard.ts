@@ -20,6 +20,7 @@ import {
   getVelocityFlippers, getEntityGroups, getWashScreener,
   getInstitutionalSummary, getInstitutionalTimeline, getInstitutionalHoldings,
   getKnownVsDarkForeign, getInstitutionalFlowSignal, TRACKED_INSTITUTIONS,
+  getFlagVelocity, getOwnershipFlagDiff, getCoordinationScore,
 } from '../src/tools/ownership/ownership-db.ts';
 
 const DB_PATH = join(import.meta.dir, '../.dexter/macro/macro.db');
@@ -5395,6 +5396,7 @@ var _anomMinDelta = '2';
 var _anomSortCol = null;  // 'pct_curr' | 'delta_pct' | 'price_30d'
 var _anomSortDir = -1;    // -1 = desc (biggest first)
 var _anomFlagsOnly = false;
+var _anomVelMap = null;   // { [share_code]: { trend, latestCount, prevCount } }
 
 function sortArrow(col) {
   if (_anomSortCol !== col) return '<span style="color:var(--muted);font-size:9px"> ⇅</span>';
@@ -5404,15 +5406,15 @@ function sortArrow(col) {
 function sortAnom(col) {
   if (_anomSortCol === col) { _anomSortDir *= -1; }
   else { _anomSortCol = col; _anomSortDir = -1; }
-  document.getElementById('anom-result').innerHTML = renderAnomalyTable(_anomRows, _anomPriceMap, _anomLabel, _anomMinDelta);
+  document.getElementById('anom-result').innerHTML = renderAnomalyTable(_anomRows, _anomPriceMap, _anomLabel, _anomMinDelta, _anomVelMap);
 }
 
 function toggleAnomalyFlags() {
   _anomFlagsOnly = !_anomFlagsOnly;
-  document.getElementById('anom-result').innerHTML = renderAnomalyTable(_anomRows, _anomPriceMap, _anomLabel, _anomMinDelta);
+  document.getElementById('anom-result').innerHTML = renderAnomalyTable(_anomRows, _anomPriceMap, _anomLabel, _anomMinDelta, _anomVelMap);
 }
 
-function renderAnomalyTable(rows, priceMap, label, minDelta) {
+function renderAnomalyTable(rows, priceMap, label, minDelta, velMap) {
   if (!rows) return '<div class="empty">No data</div>';
 
   // Count flags on full set
@@ -5448,6 +5450,7 @@ function renderAnomalyTable(rows, priceMap, label, minDelta) {
     : '';
 
   var thStyle = 'style="text-align:right;cursor:pointer;user-select:none"';
+  var hasVel = velMap && Object.keys(velMap).length > 0;
   return '<div class="card">'
     + '<div style="margin-bottom:8px;font-size:11px;color:var(--muted)">'
     + rows.length + ' anomali · NEW/EXIT = >1% threshold cross · INCREASE/DECREASE ≥ ' + minDelta + '% · <b>' + esc(label) + '</b>' + flagBadge
@@ -5458,6 +5461,7 @@ function renderAnomalyTable(rows, priceMap, label, minDelta) {
     + '<th ' + thStyle + ' data-col="pct_curr" onclick="sortAnom(this.dataset.col)">Curr %' + sortArrow('pct_curr') + '</th>'
     + '<th ' + thStyle + ' data-col="delta_pct" onclick="sortAnom(this.dataset.col)">Delta' + sortArrow('delta_pct') + '</th>'
     + '<th ' + thStyle + ' data-col="price_30d" onclick="sortAnom(this.dataset.col)">Price 30d' + sortArrow('price_30d') + '</th>'
+    + (hasVel ? '<th style="text-align:center">Trend</th>' : '')
     + '</tr>'
     + (display.length ? display.map(function(r) {
         var p5a = getActor('P5');
@@ -5468,6 +5472,17 @@ function renderAnomalyTable(rows, priceMap, label, minDelta) {
         var isState = STATE_KW.some(function(k) { return nm.indexOf(k) !== -1; });
         var p7a = getActor('P7');
         var danDeploying = p7a && p7a.detail && (p7a.detail.danantaraStatus === 'deploying' || p7a.detail.danantaraStatus === 'deployed');
+        var vel = hasVel && velMap[r.share_code];
+        var trendCell = '';
+        if (hasVel) {
+          if (vel) {
+            var trendColor = vel.trend === 'escalating' ? '#f85149' : vel.trend === 'resolving' ? '#3fb950' : '#d29922';
+            var trendIcon = vel.trend === 'escalating' ? '↑' : vel.trend === 'resolving' ? '↓' : '→';
+            trendCell = '<td style="text-align:center"><span style="color:' + trendColor + ';font-size:11px;font-weight:700" title="' + vel.latestCount + ' flags (prev ' + vel.prevCount + ')">' + trendIcon + ' ' + vel.trend.slice(0,3).toUpperCase() + '</span></td>';
+          } else {
+            trendCell = '<td style="text-align:center;color:var(--muted)">—</td>';
+          }
+        }
         return '<tr>'
           + '<td>' + badge(r.event, r.event) + '</td>'
           + '<td style="font-weight:600;cursor:pointer;color:var(--accent)" data-code="' + esc(r.share_code) + '" onclick="gotoEmiten(this.dataset.code)">'
@@ -5481,9 +5496,10 @@ function renderAnomalyTable(rows, priceMap, label, minDelta) {
           + '<td style="text-align:right">' + (r.pct_curr != null ? r.pct_curr.toFixed(2) + '%' : '—') + '</td>'
           + '<td style="text-align:right" class="' + (r.delta_pct > 0 ? 'delta-pos' : r.delta_pct < 0 ? 'delta-neg' : '') + '">' + (r.delta_pct != null ? fmtPct(r.delta_pct) : '—') + '</td>'
           + '<td style="text-align:right">' + (priceMap ? priceChip(priceMap[r.share_code] != null ? priceMap[r.share_code] : null, r.event) : '<span style="color:var(--muted)">…</span>') + '</td>'
+          + trendCell
           + '</tr>';
       }).join('')
-      : '<tr><td colspan="6" style="text-align:center;padding:12px;color:var(--muted)">No flagged rows</td></tr>')
+      : '<tr><td colspan="' + (hasVel ? '7' : '6') + '" style="text-align:center;padding:12px;color:var(--muted)">No flagged rows</td></tr>')
     + '</table>'
     + '</div>';
 }
@@ -5771,11 +5787,15 @@ async function autoLoadAnomalies() {
     const firstDate = rows[0]?.date ?? '';
     if (firstDate) document.getElementById('anom-date').value = firstDate.slice(0,7);
     _anomRows = rows; _anomLabel = firstDate; _anomMinDelta = minDelta;
-    el.innerHTML = renderAnomalyTable(rows, null, firstDate, minDelta);
+    el.innerHTML = renderAnomalyTable(rows, null, firstDate, minDelta, null);
     const codes = [...new Set(rows.map(r => r.share_code))].join(',');
-    const pm = await fetch('/api/ownership/price-impact?codes=' + encodeURIComponent(codes) + '&date=' + encodeURIComponent(firstDate)).then(r => r.json());
+    const [pm, velArr] = await Promise.all([
+      fetch('/api/ownership/price-impact?codes=' + encodeURIComponent(codes) + '&date=' + encodeURIComponent(firstDate)).then(r => r.json()),
+      fetch('/api/ownership/flag-velocity?codes=' + encodeURIComponent(codes)).then(r => r.json()).catch(() => []),
+    ]);
     _anomPriceMap = pm;
-    el.innerHTML = renderAnomalyTable(rows, pm, firstDate, minDelta);
+    _anomVelMap = Object.fromEntries((velArr || []).map(v => [v.share_code, v]));
+    el.innerHTML = renderAnomalyTable(rows, pm, firstDate, minDelta, _anomVelMap);
   } catch (e) { el.innerHTML = '<div class="empty">Error: ' + e.message + '</div>'; }
 }
 
@@ -5809,11 +5829,54 @@ async function loadAnomalies() {
     }
     const banner = renderStrategicBanner(bannerItems);
 
-    el.innerHTML = banner + renderAnomalyTable(rows, null, snapshotDate, minDelta);
+    el.innerHTML = banner + renderAnomalyTable(rows, null, snapshotDate, minDelta, null);
     const codes = [...new Set(rows.map(r => r.share_code))].join(',');
-    const pm = await fetch('/api/ownership/price-impact?codes=' + encodeURIComponent(codes) + '&date=' + encodeURIComponent(snapshotDate)).then(r => r.json());
+    const [pm, velArr, flagDiff, coordData] = await Promise.all([
+      fetch('/api/ownership/price-impact?codes=' + encodeURIComponent(codes) + '&date=' + encodeURIComponent(snapshotDate)).then(r => r.json()),
+      fetch('/api/ownership/flag-velocity?codes=' + encodeURIComponent(codes)).then(r => r.json()).catch(() => []),
+      fetch('/api/ownership/flag-diff?min_delta=' + minDelta).then(r => r.json()).catch(() => null),
+      fetch('/api/ownership/coordination-score').then(r => r.json()).catch(() => null),
+    ]);
     _anomPriceMap = pm;
-    el.innerHTML = banner + renderAnomalyTable(rows, pm, snapshotDate, minDelta);
+    _anomVelMap = Object.fromEntries((velArr || []).map(v => [v.share_code, v]));
+
+    // Build flag-diff chip
+    var diffChip = '';
+    if (flagDiff && flagDiff.date) {
+      var deltaCount = flagDiff.newFlags.length - flagDiff.resolvedFlags.length;
+      var diffColor = deltaCount > 0 ? '#f85149' : deltaCount < 0 ? '#3fb950' : '#d29922';
+      var diffSign = deltaCount > 0 ? '+' : '';
+      diffChip = '<div style="background:rgba(13,17,23,.6);border:1px solid var(--border);border-radius:6px;padding:6px 10px;margin-bottom:8px;font-size:11px;display:flex;gap:12px;align-items:center">'
+        + '<span style="color:var(--muted)">Flag diff ' + esc(flagDiff.prevDate) + ' → ' + esc(flagDiff.date) + '</span>'
+        + '<span style="color:#f85149;font-weight:700">+' + flagDiff.newFlags.length + ' new</span>'
+        + '<span style="color:#3fb950;font-weight:700">-' + flagDiff.resolvedFlags.length + ' resolved</span>'
+        + '<span style="color:' + diffColor + ';font-weight:700">net ' + diffSign + deltaCount + '</span>'
+        + '<span style="color:var(--muted)">' + flagDiff.persistentCount + ' persistent</span>'
+        + '</div>';
+    }
+
+    // Build coordination scorecard
+    var coordChip = '';
+    if (coordData && coordData.score != null) {
+      var scoreColor = coordData.score >= 50 ? '#f85149' : coordData.score >= 25 ? '#d29922' : '#3fb950';
+      var watchHits = coordData.factors.watchTickerFlags.length;
+      var cascadeHits = coordData.factors.cascadeEvents.length;
+      var washHits = coordData.factors.washStateOverlap.length;
+      coordChip = '<div style="background:rgba(13,17,23,.6);border:1px solid ' + scoreColor + ';border-radius:6px;padding:6px 10px;margin-bottom:8px;font-size:11px">'
+        + '<div style="display:flex;gap:10px;align-items:center;margin-bottom:4px">'
+        + '<span style="font-weight:700;color:' + scoreColor + '">GT Coordination Score: ' + coordData.score + '/80</span>'
+        + '<span style="color:var(--muted)">· ' + esc(coordData.date) + '</span>'
+        + '</div>'
+        + '<div style="display:flex;gap:12px;font-size:10px">'
+        + '<span title="Morris-Shin: watch-ticker anomali = investor re-coordination focal point">⚑ Morris-Shin: ' + watchHits + ' watch hits (+' + Math.min(watchHits * 10, 30) + ')</span>'
+        + '<span title="Bikhchandani cascade: 3+ foreign EXIT same emiten = rational herding">⇢ Cascade: ' + cascadeHits + ' events (+' + Math.min(cascadeHits * 15, 30) + ')</span>'
+        + '<span title="Benabou-Tirole: wash + state-entity BUY = state-directed price support">⬡ Wash+State: ' + washHits + ' overlap (+' + Math.min(washHits * 10, 20) + ')</span>'
+        + '</div>'
+        + (coordData.flags.length ? '<div style="margin-top:3px;color:' + scoreColor + ';font-size:10px">' + coordData.flags.map(function(f) { return esc(f); }).join(' · ') + '</div>' : '')
+        + '</div>';
+    }
+
+    el.innerHTML = banner + diffChip + coordChip + renderAnomalyTable(rows, pm, snapshotDate, minDelta, _anomVelMap);
   } catch (e) { el.innerHTML = '<div class="empty">Error: ' + e.message + '</div>'; }
 }
 
@@ -5897,10 +5960,21 @@ async function loadNetwork() {
     const p5nActor = getActor('P5');
     const watchSet = new Set((p5nActor && p5nActor.detail && p5nActor.detail.watchTickers) ? p5nActor.detail.watchTickers : []);
 
+    // Build flaggedSet from cached anomaly rows (populated when user loaded Anomalies tab)
+    const flaggedSet = new Set();
+    if (_anomRows && _anomPriceMap) {
+      _anomRows.forEach(function(r) {
+        if (_anomPriceMap[r.share_code] != null && _anomPriceMap[r.share_code] > 50
+            && (r.event === 'NEW' || r.event === 'INCREASE')) {
+          flaggedSet.add(r.share_code);
+        }
+      });
+    }
+
     const gnodes = [
       ...investors.map(inv => ({ id: 'inv_' + inv.investor_name, type: 'investor', data: inv,
         r: Math.max(5, Math.min(20, inv.emiten_count * 1.8)), color: nodeColor(inv) })),
-      ...[...emitenSet].map(c => ({ id: 'em_' + c, type: 'emiten', label: c, r: 5, color: '#8b949e', isWatch: watchSet.has(c) })),
+      ...[...emitenSet].map(c => ({ id: 'em_' + c, type: 'emiten', label: c, r: 5, color: '#8b949e', isWatch: watchSet.has(c), isFlagged: flaggedSet.has(c) })),
     ];
     const idxMap = Object.fromEntries(gnodes.map((n,i) => [n.id, i]));
     const links = [];
@@ -5951,6 +6025,14 @@ async function loadNetwork() {
       .attr('stroke-dasharray', '3,2')
       .attr('stroke-opacity', 0.8);
 
+    // Manipulation flag ring — solid yellow ring on anomaly-flagged emiten (price impact >50 + NEW/INCREASE)
+    node.filter(d => d.type === 'emiten' && d.isFlagged).append('circle')
+      .attr('r', d => d.r + (d.isWatch ? 8 : 4))
+      .attr('fill', 'none')
+      .attr('stroke', '#d29922')
+      .attr('stroke-width', 2)
+      .attr('stroke-opacity', 0.9);
+
     // Labels only for investors with many holdings
     node.filter(d => d.type === 'investor' && d.data.emiten_count >= 8).append('text')
       .text(d => d.data.investor_name.split(' ').slice(0,3).join(' '))
@@ -5984,7 +6066,12 @@ async function loadNetwork() {
       } else {
         const isWatchTip = d.isWatch;
         const p5tip = isWatchTip ? '<br><span style="color:#f85149;font-size:10px">⚑ P5 watch ticker — index removal expected</span>' : '';
-        tip.innerHTML = \`<b>\${esc(d.label)}</b>\${p5tip}<br><span style="color:var(--muted);font-size:11px">↗ Klik → tab Emiten</span>\`;
+        const isFlaggedTip = d.isFlagged;
+        const velInfo = _anomVelMap && _anomVelMap[d.label];
+        const flagtip = isFlaggedTip
+          ? '<br><span style="color:#d29922;font-size:10px">⚠ Manipulation flag: price impact >50% · NEW/INCREASE' + (velInfo ? ' · trend: ' + velInfo.trend : '') + '</span>'
+          : '';
+        tip.innerHTML = \`<b>\${esc(d.label)}</b>\${p5tip}\${flagtip}<br><span style="color:var(--muted);font-size:11px">↗ Klik → tab Emiten</span>\`;
       }
       tip.style.display = 'block';
       tip.style.left = (e.offsetX + 12) + 'px';
@@ -6791,6 +6878,28 @@ const server = Bun.serve({
       const codes = codesRaw.split(',').map(s => s.trim()).filter(Boolean);
       if (!codes.length) return Response.json({});
       try { return Response.json(await fetchPriceImpact(codes, date)); }
+      catch (e) { return Response.json({ error: String(e) }, { status: 500 }); }
+    }
+
+    if (url.pathname === '/api/ownership/flag-velocity') {
+      const codesRaw = url.searchParams.get('codes') ?? '';
+      const codes = codesRaw ? codesRaw.split(',').map(s => s.trim()).filter(Boolean) : undefined;
+      try { return Response.json(await getFlagVelocity(codes)); }
+      catch (e) { return Response.json({ error: String(e) }, { status: 500 }); }
+    }
+
+    if (url.pathname === '/api/ownership/flag-diff') {
+      const minDelta = parseFloat(url.searchParams.get('min_delta') ?? '2.0');
+      try { return Response.json(await getOwnershipFlagDiff(minDelta)); }
+      catch (e) { return Response.json({ error: String(e) }, { status: 500 }); }
+    }
+
+    if (url.pathname === '/api/ownership/coordination-score') {
+      const lq45 = (process.env.LQ45_REMOVAL_TICKERS ?? '').split(',').map(s => s.trim()).filter(Boolean);
+      const ftse = (process.env.FTSE_REMOVAL_TICKERS ?? '').split(',').map(s => s.trim()).filter(Boolean);
+      const msci = (process.env.MSCI_REMOVAL_TICKERS ?? '').split(',').map(s => s.trim()).filter(Boolean);
+      const watchTickers = [...new Set([...lq45, ...ftse, ...msci])];
+      try { return Response.json(await getCoordinationScore(watchTickers)); }
       catch (e) { return Response.json({ error: String(e) }, { status: 500 }); }
     }
 
