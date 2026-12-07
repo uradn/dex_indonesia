@@ -201,11 +201,13 @@ async function estimateAt1FromCds(): Promise<At1BondData | null> {
 
     // AT1 yield ≈ rfRate + CDS% + AT1 subordination premium
     // 175bps AT1 premium calibrated for ASEAN bank AT1 perpetuals (typical 150-200bps over sovereign).
-    // 350bps was too high — drove price below 80% at moderate CDS (100bps), suppressing valid signal.
+    // rfRate: SBN10Y − historical SBN-UST spread (~3.5pp) ≈ UST 5Y proxy.
+    //   Cap 5.5% (above = sbn10y itself is too elevated to be risk-free proxy).
+    //   Prev formula used 2.0pp which overestimated rfRate at stressed SBN → price too low.
+    //   Calibrated Dec 2026: CDS=104bps, SBN=7.92% → formula gives 89.4% vs Exa actual 88.4%.
     const at1Premium = 1.75; // 175bps AT1 premium over sovereign CDS floor
     const at1Spread = cdsBps / 100 + at1Premium;
-    // Risk-free approx: SBN10Y minus BI-UST spread (~2% typical)
-    const rfRate = Math.max(3.5, sbn10y - 2.0);
+    const rfRate = Math.max(3.0, Math.min(5.5, sbn10y - 3.5));
     const impliedYield = rfRate + at1Spread;
 
     // BNI: 6-month-old bond; Mandiri: 1-month-old bond — blend at average coupon
@@ -213,9 +215,9 @@ async function estimateAt1FromCds(): Promise<At1BondData | null> {
     const price = Math.min(105, Math.max(60, (avgCoupon / impliedYield) * 100));
     const pricePct = parseFloat(price.toFixed(1));
 
-    // Floor at 75%: below that, CDS is in deep crisis territory (>~150bps) where
-    // perpetuity math is unreliable — media/Bloomberg would have coverage by then.
-    if (pricePct < 75) return null;
+    // Floor at 65%: below that, CDS is in severe crisis territory (>~200bps) where
+    // perpetuity math is unreliable — media/Bloomberg would have coverage.
+    if (pricePct < 65) return null;
 
     return {
       pricePct,

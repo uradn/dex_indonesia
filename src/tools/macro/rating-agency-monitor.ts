@@ -388,19 +388,21 @@ async function resolveAgency(agency: AgencyKey, cdsLevel: number, today: string)
     const outlookPoint = await getLatestPoint(`${agency}_sovereign_outlook_code`);
     const lagPoint     = await getLatestPoint(`${agency}_last_action_date_iso`);
 
-    if (ratingPoint && outlookPoint) {
-      const standardized = ratingPoint.value === ratingToScore('BBB+') ? 'BBB+' : 'BBB'; // reconstruct
-      // Reconstruct standardized from score using scale (approximate)
-      const reconstructedRating = scoreToRating(ratingPoint.value);
+    const def = DEFAULTS[agency]!;
+    // Prefer DB cache ONLY when it's newer than the hardcoded default lastAction date.
+    // Early-2026 Exa scrapes predate the Apr/Jul review cycle — if DB cache date < default
+    // lastAction, the default represents the more recent confirmed state and wins.
+    const useDbCache = ratingPoint && outlookPoint && ratingPoint.date >= def.lastAction;
+
+    if (useDbCache) {
+      const reconstructedRating = scoreToRating(ratingPoint!.value);
       rating = reconstructedRating;
-      outlook = numericToOutlook(outlookPoint.value);
+      outlook = numericToOutlook(outlookPoint!.value);
       lastActionDate = lagPoint
         ? new Date(Date.now() - lagPoint.value * 86_400_000).toISOString().slice(0, 10)
-        : ratingPoint.date;
+        : ratingPoint!.date;
       source = 'db_cache';
     } else {
-      // Defaults
-      const def = DEFAULTS[agency]!;
       rating = def.rating;
       outlook = def.outlook;
       lastActionDate = def.lastAction;
