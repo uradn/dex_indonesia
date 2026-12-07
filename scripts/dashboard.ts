@@ -6181,7 +6181,7 @@ async function loadWashScreener() {
           return '<span class="badge badge-' + f + '">' + f.replace(/_/g,' ') + '</span>';
         }).join(' ');
         return '<tr>'
-          + '<td style="font-weight:600;cursor:pointer;color:var(--accent)" onclick="document.getElementById(\'emiten-code\').value=\'' + esc(r.share_code) + '\';switchTab(\'emiten\');loadEmiten()">' + esc(r.share_code) + '</td>'
+          + '<td style="font-weight:600;cursor:pointer;color:var(--accent)" data-code="' + esc(r.share_code) + '" onclick="gotoEmiten(this.dataset.code)">' + esc(r.share_code) + '</td>'
           + '<td>' + esc(r.issuer_name) + '</td>'
           + '<td><div style="display:flex;align-items:center"><div class="score-bar"><div class="score-bar-fill" style="width:' + r.wash_score + '%;background:' + washScoreColor(r.wash_score) + '"></div></div><b style="color:' + washScoreColor(r.wash_score) + '">' + r.wash_score + '</b></div></td>'
           + '<td>' + r.churn_rate.toFixed(1) + '%</td>'
@@ -6231,7 +6231,7 @@ async function loadFlippers() {
           ? '<span style="background:rgba(219,109,40,.2);color:#db6d28;border-radius:3px;padding:0 4px;font-size:9px;font-weight:700" title="Near index rebalancing — may be passive fund adjustment">P5 rebal</span>'
           : '';
         return '<tr>'
-          + '<td style="font-weight:600;cursor:pointer;color:var(--accent)" onclick="document.getElementById(\'emiten-code\').value=\'' + esc(r.share_code) + '\';switchTab(\'emiten\');loadEmiten()">' + esc(r.share_code) + '</td>'
+          + '<td style="font-weight:600;cursor:pointer;color:var(--accent)" data-code="' + esc(r.share_code) + '" onclick="gotoEmiten(this.dataset.code)">' + esc(r.share_code) + '</td>'
           + '<td style="color:var(--muted)">' + esc(r.issuer_name) + '</td>'
           + '<td style="cursor:pointer;color:var(--accent)" data-inv="' + esc(r.investor_name) + '" onclick="gotoInvestor(this.dataset.inv)">' + esc(r.investor_name) + '</td>'
           + '<td>' + typeChip(r.investor_type) + '</td>'
