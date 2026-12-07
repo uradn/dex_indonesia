@@ -5294,20 +5294,32 @@ function renderCoord(coord) {
     document.getElementById('mkt-coord-body').innerHTML = '<span style="color:var(--muted)">No coordination data.</span>';
     return;
   }
-  var sc = coord.coordinationScore || 0;
-  var color = sc >= 70 ? 'var(--red)' : sc >= 50 ? 'var(--orange)' : sc >= 30 ? 'var(--yellow)' : 'var(--green)';
+  var sc = coord.score || 0;
+  var maxSc = coord.maxScore || 100;
+  var factors = coord.factors || {};
+  var cascades = factors.cascadeEvents || [];
+  var watchFlags = factors.watchTickerFlags || [];
+  var flags = coord.flags || [];
+  var pct = maxSc > 0 ? Math.round(sc / maxSc * 100) : 0;
+  var level = pct >= 70 ? 'HIGH' : pct >= 50 ? 'ELEVATED' : pct >= 30 ? 'MODERATE' : 'LOW';
+  var color = pct >= 70 ? 'var(--red)' : pct >= 50 ? 'var(--orange)' : pct >= 30 ? 'var(--yellow)' : 'var(--green)';
   var pLink = '<span class="tag tag-blue" style="margin-left:6px">P5 / P7</span>';
   var html = '<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px">' +
-    '<div style="font-size:28px;font-weight:700;color:' + color + '">' + sc + '</div>' +
-    '<div><div style="font-size:11px">' + (coord.level||'').toUpperCase() + ' coordination' + pLink + '</div>' +
-    '<div style="color:var(--muted);font-size:10px">' + coord.date + ' · ' + (coord.flagCount||0) + ' flags · ' + (coord.watchTickerFlags||0) + ' watch-ticker</div></div>' +
+    '<div style="font-size:28px;font-weight:700;color:' + color + '">' + sc + '<span style="font-size:14px;color:var(--muted)">/' + maxSc + '</span></div>' +
+    '<div><div style="font-size:11px">' + level + ' coordination' + pLink + '</div>' +
+    '<div style="color:var(--muted);font-size:10px">' + flags.length + ' flags · ' + cascades.length + ' cascades · ' + watchFlags.length + ' watch-ticker</div></div>' +
     '</div>';
-  if (coord.watchTickers && coord.watchTickers.length) {
+  if (watchFlags.length) {
     html += '<div style="margin-bottom:8px;font-size:11px"><span class="lbl" style="color:var(--muted)">Watch tickers flagged: </span>' +
-      coord.watchTickers.map(function(t) { return '<span class="tag tag-org" style="margin-right:4px">' + t + '</span>'; }).join('') + '</div>';
+      watchFlags.map(function(t) { return '<span class="tag tag-org" style="margin-right:4px">' + (typeof t === 'string' ? t : t.share_code || JSON.stringify(t)) + '</span>'; }).join('') + '</div>';
   }
-  if (coord.signals && coord.signals.length) {
-    html += '<div style="font-size:10px;color:var(--muted)">' + coord.signals.join(' · ') + '</div>';
+  if (cascades.length) {
+    html += '<div style="margin-top:6px;font-size:11px;color:var(--muted)">Cascade exits: ' +
+      cascades.slice(0, 8).map(function(c) { return c.share_code + ' (' + (c.foreignExitCount || 0) + ')'; }).join(', ') +
+      (cascades.length > 8 ? ' +' + (cascades.length - 8) + ' more' : '') + '</div>';
+  }
+  if (flags.length) {
+    html += '<div style="margin-top:6px;font-size:10px;color:var(--muted)">' + flags.slice(0, 3).join(' · ') + (flags.length > 3 ? ' …' : '') + '</div>';
   }
   document.getElementById('mkt-coord-body').innerHTML = html;
 }
