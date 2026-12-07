@@ -887,7 +887,7 @@ const HTML = `<!DOCTYPE html>
   <button id="refresh-btn" onclick="refresh()">↻ Refresh</button>
   <a href="/rr" class="nav-link" style="margin-left:auto">R&amp;R / G-G →</a>
   <a href="/bs" class="nav-link">Big Short →</a>
-  <a href="/pv" class="nav-link">DALANG →</a>
+  <a href="/pv" class="nav-link">Signal Desk →</a>
   <a href="/ownership" class="nav-link">Shareholder Intel →</a>
 </header>
 <div class="layout">
@@ -2142,7 +2142,7 @@ const RR_HTML = `<!DOCTYPE html>
   <span id="last-updated-rr">—</span>
   <a href="/" class="back">← Dashboard</a>
   <a href="/bs" class="back" style="margin-left:6px">Big Short →</a>
-  <a href="/pv" class="back" style="margin-left:6px">DALANG →</a>
+  <a href="/pv" class="back" style="margin-left:6px">Signal Desk →</a>
   <a href="/ownership" class="back" style="margin-left:6px">Shareholder Intel →</a>
 </header>
 <div class="page">
@@ -2978,7 +2978,7 @@ const BS_HTML = `<!DOCTYPE html>
     <a href="/" class="nav">Dashboard</a>
     <a href="/rr" class="nav">R&amp;R / G-G</a>
     <a href="/bs" class="nav active">Big Short</a>
-    <a href="/pv" class="nav">DALANG</a>
+    <a href="/pv" class="nav">Signal Desk</a>
     <a href="/ownership" class="nav">Shareholder Intel</a>
   </div>
 </header>
@@ -4558,7 +4558,7 @@ const PV_HTML = `<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DALANG — Strategic War Room</title>
+<title>Signal Desk — P-Actor Intelligence Monitor</title>
 <style>
   :root { --bg:#0d1117; --surface:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e;
     --accent:#58a6ff; --red:#f85149; --orange:#d29922; --yellow:#e3b341; --green:#3fb950; }
@@ -4677,12 +4677,12 @@ const PV_HTML = `<!DOCTYPE html>
 </head>
 <body>
 <header>
-  <h1>🎭 DALANG — Strategic War Room</h1>
+  <h1>📡 Signal Desk — P-Actor Intelligence Monitor</h1>
   <span id="status">Loading...</span>
   <a href="/" class="nav">Dashboard</a>
   <a href="/rr" class="nav">R&amp;R / G-G</a>
   <a href="/bs" class="nav">Big Short</a>
-  <a href="/pv" class="nav active">DALANG</a>
+  <a href="/pv" class="nav active">Signal Desk</a>
   <a href="/ownership" class="nav">Shareholder Intel</a>
 </header>
 
@@ -5437,7 +5437,7 @@ const OWNERSHIP_HTML = `<!DOCTYPE html>
   <a href="/">Dashboard</a>
   <a href="/rr">R&R</a>
   <a href="/bs">Big Short</a>
-  <a href="/pv">DALANG</a>
+  <a href="/pv">Signal Desk</a>
   <a href="/ownership" class="active">Shareholder Intel</a>
 </nav>
 
