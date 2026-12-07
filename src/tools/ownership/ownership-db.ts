@@ -1081,6 +1081,143 @@ export async function getCoordinationScore(watchTickers: string[] = []): Promise
   return { score, maxScore: 80, factors: { watchTickerFlags, cascadeEvents, washStateOverlap }, flags, date: latestDate };
 }
 
+export async function getCoordinatedExits(date?: string, minExits = 3): Promise<{
+  share_code: string;
+  issuer_name: string;
+  date: string;
+  foreign_exit_count: number;
+  investors: { investor_name: string; nationality: string; prev_pct: number | null; curr_pct: number | null }[];
+}[]> {
+  const db = await openOwnershipDb();
+  const d = date ? await resolveDate(date) : (await getAvailableDates()).at(-1);
+  if (!d) return [];
+
+  type ExRow = { share_code: string; issuer_name: string; investor_name: string; nationality: string; pct_prev: number | null; pct_curr: number | null };
+  const rows = db.query<ExRow>(
+    `SELECT d.share_code, COALESCE(s.issuer_name, d.share_code) as issuer_name,
+       d.investor_name, COALESCE(s.nationality, '') as nationality,
+       d.pct_prev, d.pct_curr
+     FROM ownership_delta d
+     LEFT JOIN idx_shareholders s ON s.date = d.date AND s.share_code = d.share_code AND s.investor_name = d.investor_name
+     WHERE d.date = ? AND d.event IN ('EXIT','DECREASE')
+       AND EXISTS (
+         SELECT 1 FROM idx_shareholders sh
+         WHERE sh.date = ? AND sh.share_code = d.share_code AND sh.investor_name = d.investor_name
+           AND sh.local_foreign = 'A'
+         UNION
+         SELECT 1 FROM ownership_delta od2
+         LEFT JOIN idx_shareholders sh2 ON sh2.date = od2.date AND sh2.share_code = od2.share_code AND sh2.investor_name = od2.investor_name
+         WHERE od2.date = ? AND od2.share_code = d.share_code AND od2.investor_name = d.investor_name
+           AND sh2.local_foreign = 'A'
+       )
+     ORDER BY d.share_code, d.investor_name`,
+  ).all(d, d, d);
+
+  // Group by share_code
+  const byCode = new Map<string, { issuer_name: string; investors: ExRow[] }>();
+  for (const r of rows) {
+    if (!byCode.has(r.share_code)) byCode.set(r.share_code, { issuer_name: r.issuer_name, investors: [] });
+    byCode.get(r.share_code)!.investors.push(r);
+  }
+
+  return Array.from(byCode.entries())
+    .filter(([, v]) => v.investors.length >= minExits)
+    .map(([share_code, v]) => ({
+      share_code,
+      issuer_name: v.issuer_name,
+      date: d,
+      foreign_exit_count: v.investors.length,
+      investors: v.investors.map(i => ({ investor_name: i.investor_name, nationality: i.nationality, prev_pct: i.pct_prev, curr_pct: i.pct_curr })),
+    }))
+    .sort((a, b) => b.foreign_exit_count - a.foreign_exit_count);
+}
+
+export async function getBlockTrades(date?: string, minDelta = 5.0): Promise<{
+  share_code: string;
+  issuer_name: string;
+  investor_name: string;
+  local_foreign: string;
+  investor_type: string;
+  nationality: string;
+  event: string;
+  pct_prev: number | null;
+  pct_curr: number | null;
+  delta_pct: number;
+}[]> {
+  const db = await openOwnershipDb();
+  const d = date ? await resolveDate(date) : (await getAvailableDates()).at(-1);
+  if (!d) return [];
+
+  return db.query<{ share_code: string; issuer_name: string; investor_name: string; local_foreign: string; investor_type: string; nationality: string; event: string; pct_prev: number | null; pct_curr: number | null; delta_pct: number }>(
+    `SELECT d.share_code, COALESCE(s.issuer_name, d.share_code) as issuer_name,
+       d.investor_name,
+       COALESCE(s.local_foreign, '') as local_foreign,
+       COALESCE(s.investor_type, '') as investor_type,
+       COALESCE(s.nationality, '') as nationality,
+       d.event, d.pct_prev, d.pct_curr,
+       ROUND(ABS(d.delta_pct), 2) as delta_pct
+     FROM ownership_delta d
+     LEFT JOIN idx_shareholders s ON s.date = d.date AND s.share_code = d.share_code AND s.investor_name = d.investor_name
+     WHERE d.date = ? AND ABS(COALESCE(d.delta_pct, 0)) >= ?
+     ORDER BY ABS(d.delta_pct) DESC
+     LIMIT 50`,
+  ).all(d, minDelta);
+}
+
+export async function getStateForeignDivergence(date?: string): Promise<{
+  share_code: string;
+  issuer_name: string;
+  date: string;
+  state_buyers: { investor_name: string; delta_pct: number; event: string }[];
+  foreign_sellers: { investor_name: string; delta_pct: number; event: string; nationality: string }[];
+  divergence_score: number;
+}[]> {
+  const db = await openOwnershipDb();
+  const d = date ? await resolveDate(date) : (await getAvailableDates()).at(-1);
+  if (!d) return [];
+
+  const stateLike = STATE_KEYWORDS.map(() => `d.investor_name LIKE ?`).join(' OR ');
+
+  type DivRow = { share_code: string; issuer_name: string; investor_name: string; delta_pct: number; event: string; nationality: string; side: string };
+  const rows = db.query<DivRow>(
+    `SELECT d.share_code, COALESCE(s.issuer_name, d.share_code) as issuer_name,
+       d.investor_name, COALESCE(d.delta_pct, 0) as delta_pct, d.event,
+       COALESCE(s.nationality, '') as nationality,
+       'state' as side
+     FROM ownership_delta d
+     LEFT JOIN idx_shareholders s ON s.date = d.date AND s.share_code = d.share_code AND s.investor_name = d.investor_name
+     WHERE d.date = ? AND d.event IN ('NEW','INCREASE') AND (${stateLike})
+     UNION ALL
+     SELECT d.share_code, COALESCE(s.issuer_name, d.share_code) as issuer_name,
+       d.investor_name, COALESCE(d.delta_pct, 0) as delta_pct, d.event,
+       COALESCE(s.nationality, '') as nationality,
+       'foreign_sell' as side
+     FROM ownership_delta d
+     LEFT JOIN idx_shareholders s ON s.date = d.date AND s.share_code = d.share_code AND s.investor_name = d.investor_name
+     WHERE d.date = ? AND d.event IN ('EXIT','DECREASE') AND s.local_foreign = 'A'`,
+  ).all(d, ...STATE_KEYWORDS.map(k => `%${k}%`), d);
+
+  const byCode = new Map<string, { issuer_name: string; state: DivRow[]; foreign_sell: DivRow[] }>();
+  for (const r of rows) {
+    if (!byCode.has(r.share_code)) byCode.set(r.share_code, { issuer_name: r.issuer_name, state: [], foreign_sell: [] });
+    const entry = byCode.get(r.share_code)!;
+    if (r.side === 'state') entry.state.push(r);
+    else entry.foreign_sell.push(r);
+  }
+
+  return Array.from(byCode.entries())
+    .filter(([, v]) => v.state.length > 0 && v.foreign_sell.length > 0)
+    .map(([share_code, v]) => ({
+      share_code,
+      issuer_name: v.issuer_name,
+      date: d,
+      state_buyers: v.state.map(r => ({ investor_name: r.investor_name, delta_pct: r.delta_pct, event: r.event })),
+      foreign_sellers: v.foreign_sell.map(r => ({ investor_name: r.investor_name, delta_pct: r.delta_pct, event: r.event, nationality: r.nationality })),
+      divergence_score: Math.min(100, v.state.length * 20 + v.foreign_sell.length * 10),
+    }))
+    .sort((a, b) => b.divergence_score - a.divergence_score);
+}
+
 export async function getInstitutionalFlowSignal(): Promise<{
   score: number;
   dark_ratio_latest: number;

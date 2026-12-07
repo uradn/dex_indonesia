@@ -21,6 +21,7 @@ import {
   getInstitutionalSummary, getInstitutionalTimeline, getInstitutionalHoldings,
   getKnownVsDarkForeign, getInstitutionalFlowSignal, TRACKED_INSTITUTIONS,
   getFlagVelocity, getOwnershipFlagDiff, getCoordinationScore,
+  getCoordinatedExits, getBlockTrades, getStateForeignDivergence,
 } from '../src/tools/ownership/ownership-db.ts';
 
 const DB_PATH = join(import.meta.dir, '../.dexter/macro/macro.db');
@@ -5876,7 +5877,80 @@ async function loadAnomalies() {
         + '</div>';
     }
 
+    // Render main table first
     el.innerHTML = banner + diffChip + coordChip + renderAnomalyTable(rows, pm, snapshotDate, minDelta, _anomVelMap);
+
+    // Fetch and append 3 extended signal panels in parallel
+    var dateQs = snapshotDate ? '?date=' + encodeURIComponent(snapshotDate) : '';
+    var [coordExits, blockTrades, stfDiv] = await Promise.all([
+      fetch('/api/ownership/coordinated-exits' + dateQs + (dateQs ? '&' : '?') + 'min_exits=3').then(function(r) { return r.json(); }).catch(function() { return []; }),
+      fetch('/api/ownership/block-trades' + dateQs + (dateQs ? '&' : '?') + 'min_delta=5').then(function(r) { return r.json(); }).catch(function() { return []; }),
+      fetch('/api/ownership/state-foreign-divergence' + dateQs).then(function(r) { return r.json(); }).catch(function() { return []; }),
+    ]);
+
+    var signalHtml = '';
+
+    // Panel 1: Coordinated EXIT (Bikhchandani cascade)
+    if (coordExits && coordExits.length) {
+      signalHtml += '<div class="card" style="margin-top:12px">'
+        + '<div style="font-size:12px;font-weight:700;margin-bottom:8px;color:#58a6ff">⇢ Coordinated EXIT — Information Cascade (Bikhchandani 1992)</div>'
+        + '<div style="font-size:11px;color:var(--muted);margin-bottom:6px">3+ foreign investor EXIT emiten yang sama dalam 1 snapshot = rational herding on common signal</div>'
+        + '<table><tr><th>Emiten</th><th>Investor</th><th style="text-align:right"># Exit</th><th>Sellers</th></tr>'
+        + coordExits.map(function(e) {
+            return '<tr>'
+              + '<td style="font-weight:600;cursor:pointer;color:var(--accent)" data-code="' + esc(e.share_code) + '" onclick="gotoEmiten(this.dataset.code)">' + esc(e.share_code) + '</td>'
+              + '<td style="font-size:11px;color:var(--muted)">' + esc(e.issuer_name) + '</td>'
+              + '<td style="text-align:right"><span style="background:rgba(248,81,73,.15);color:#f85149;border-radius:3px;padding:1px 6px;font-weight:700">' + e.foreign_exit_count + '</span></td>'
+              + '<td style="font-size:10px;color:var(--muted)">' + e.investors.slice(0,4).map(function(i) { return esc(i.nationality || i.investor_name.split(' ')[0]); }).join(', ') + (e.investors.length > 4 ? ' +' + (e.investors.length - 4) : '') + '</td>'
+              + '</tr>';
+          }).join('')
+        + '</table></div>';
+    }
+
+    // Panel 2: Block Trades (single investor ≥5% move)
+    if (blockTrades && blockTrades.length) {
+      signalHtml += '<div class="card" style="margin-top:12px">'
+        + '<div style="font-size:12px;font-weight:700;margin-bottom:8px;color:#d29922">⬛ Block Trades ≥5% single-investor move</div>'
+        + '<div style="font-size:11px;color:var(--muted);margin-bottom:6px">Perubahan besar satu investor dalam satu snapshot — biasanya OTC block trade atau akumulasi/distribusi terstruktur</div>'
+        + '<table><tr><th>Event</th><th>Emiten</th><th>Investor</th><th style="text-align:right">Delta</th><th style="text-align:right">Curr%</th></tr>'
+        + blockTrades.slice(0, 20).map(function(r) {
+            var STATE_KW = ['ASABRI','DJS KETENAGAKERJAAN','TASPEN','DANANTARA','INDONESIA INVESTMENT AUTHORITY','LPI','INA '];
+            var nm = (r.investor_name || '').toUpperCase();
+            var isState = STATE_KW.some(function(k) { return nm.indexOf(k) !== -1; });
+            var lf = r.local_foreign === 'A' ? '<span style="color:#58a6ff;font-size:9px">ASING</span> ' : '<span style="color:#3fb950;font-size:9px">LOKAL</span> ';
+            return '<tr>'
+              + '<td>' + badge(r.event, r.event) + '</td>'
+              + '<td style="font-weight:600;cursor:pointer;color:var(--accent)" data-code="' + esc(r.share_code) + '" onclick="gotoEmiten(this.dataset.code)">' + esc(r.share_code) + '</td>'
+              + '<td style="font-size:11px">' + lf
+              + '<span style="cursor:pointer;color:var(--accent)" data-inv="' + esc(r.investor_name) + '" onclick="gotoInvestor(this.dataset.inv)">'
+              + esc(r.investor_name) + (isState ? ' <span style="background:rgba(163,113,247,.2);color:#a371f7;border-radius:3px;padding:0 3px;font-size:9px">STATE</span>' : '') + '</span></td>'
+              + '<td style="text-align:right;font-weight:700;color:' + (r.event === 'EXIT' || r.event === 'DECREASE' ? '#f85149' : '#3fb950') + '">' + (r.event === 'EXIT' || r.event === 'DECREASE' ? '-' : '+') + r.delta_pct.toFixed(2) + '%</td>'
+              + '<td style="text-align:right">' + (r.pct_curr != null ? r.pct_curr.toFixed(2) + '%' : '—') + '</td>'
+              + '</tr>';
+          }).join('')
+        + '</table></div>';
+    }
+
+    // Panel 3: State vs Foreign Divergence (Acemoglu-Robinson principal-agent)
+    if (stfDiv && stfDiv.length) {
+      signalHtml += '<div class="card" style="margin-top:12px">'
+        + '<div style="font-size:12px;font-weight:700;margin-bottom:8px;color:#a371f7">⬡ State Accumulation vs Foreign EXIT — Divergence Signal</div>'
+        + '<div style="font-size:11px;color:var(--muted);margin-bottom:6px">State entity BUY sementara foreign EXIT emiten yang sama — Acemoglu-Robinson: potential state-directed support atau nationalization pattern</div>'
+        + '<table><tr><th>Emiten</th><th>State Buyer</th><th>Foreign Sellers</th><th style="text-align:right">Score</th></tr>'
+        + stfDiv.slice(0, 15).map(function(d) {
+            return '<tr>'
+              + '<td style="font-weight:600;cursor:pointer;color:var(--accent)" data-code="' + esc(d.share_code) + '" onclick="gotoEmiten(this.dataset.code)">' + esc(d.share_code) + '<br><span style="font-size:10px;color:var(--muted)">' + esc(d.issuer_name) + '</span></td>'
+              + '<td style="font-size:11px;color:#a371f7">' + d.state_buyers.slice(0,2).map(function(b) { return esc(b.investor_name.split(' ').slice(0,3).join(' ')) + ' <span class="delta-pos">+' + (b.delta_pct > 0 ? b.delta_pct.toFixed(1) : '?') + '%</span>'; }).join('<br>') + '</td>'
+              + '<td style="font-size:11px;color:#f85149">' + d.foreign_sellers.slice(0,3).map(function(f) { return esc(f.nationality || f.investor_name.split(' ')[0]) + ' <span class="delta-neg">' + (f.delta_pct < 0 ? f.delta_pct.toFixed(1) : '−') + '%</span>'; }).join('<br>') + '</td>'
+              + '<td style="text-align:right"><span style="background:rgba(163,113,247,.15);color:#a371f7;border-radius:3px;padding:1px 6px;font-weight:700">' + d.divergence_score + '</span></td>'
+              + '</tr>';
+          }).join('')
+        + '</table></div>';
+    }
+
+    if (signalHtml) {
+      el.innerHTML += '<div style="margin-top:4px;font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.05em">EXTENDED SIGNAL PANELS</div>' + signalHtml;
+    }
   } catch (e) { el.innerHTML = '<div class="empty">Error: ' + e.message + '</div>'; }
 }
 
@@ -5960,8 +6034,18 @@ async function loadNetwork() {
     const p5nActor = getActor('P5');
     const watchSet = new Set((p5nActor && p5nActor.detail && p5nActor.detail.watchTickers) ? p5nActor.detail.watchTickers : []);
 
-    // Build flaggedSet from cached anomaly rows (populated when user loaded Anomalies tab)
+    // Build flaggedSet — use cached anomaly data or fetch if network tab loaded before anomalies tab
     const flaggedSet = new Set();
+    if (!_anomRows) {
+      try {
+        const ar = await fetch('/api/ownership/anomalies?min_delta=2').then(r => r.json());
+        if (ar?.length) {
+          _anomRows = ar; _anomLabel = ar[0]?.date ?? ''; _anomMinDelta = '2';
+          const ac = [...new Set(ar.map(function(r) { return r.share_code; }))].join(',');
+          _anomPriceMap = await fetch('/api/ownership/price-impact?codes=' + encodeURIComponent(ac) + '&date=' + encodeURIComponent(_anomLabel)).then(r => r.json()).catch(function() { return null; });
+        }
+      } catch {}
+    }
     if (_anomRows && _anomPriceMap) {
       _anomRows.forEach(function(r) {
         if (_anomPriceMap[r.share_code] != null && _anomPriceMap[r.share_code] > 50
@@ -6025,13 +6109,21 @@ async function loadNetwork() {
       .attr('stroke-dasharray', '3,2')
       .attr('stroke-opacity', 0.8);
 
-    // Manipulation flag ring — solid yellow ring on anomaly-flagged emiten (price impact >50 + NEW/INCREASE)
+    // Manipulation flag ring — blinking yellow ring on anomaly-flagged emiten (price impact >50 + NEW/INCREASE)
     node.filter(d => d.type === 'emiten' && d.isFlagged).append('circle')
       .attr('r', d => d.r + (d.isWatch ? 8 : 4))
       .attr('fill', 'none')
       .attr('stroke', '#d29922')
-      .attr('stroke-width', 2)
-      .attr('stroke-opacity', 0.9);
+      .attr('stroke-width', 2.5)
+      .attr('stroke-opacity', 0.9)
+      .each(function() {
+        const anim = document.createElementNS('http://www.w3.org/2000/svg', 'animate');
+        anim.setAttribute('attributeName', 'stroke-opacity');
+        anim.setAttribute('values', '0.9;0.1;0.9');
+        anim.setAttribute('dur', '1.4s');
+        anim.setAttribute('repeatCount', 'indefinite');
+        this.appendChild(anim);
+      });
 
     // Labels only for investors with many holdings
     node.filter(d => d.type === 'investor' && d.data.emiten_count >= 8).append('text')
@@ -6900,6 +6992,26 @@ const server = Bun.serve({
       const msci = (process.env.MSCI_REMOVAL_TICKERS ?? '').split(',').map(s => s.trim()).filter(Boolean);
       const watchTickers = [...new Set([...lq45, ...ftse, ...msci])];
       try { return Response.json(await getCoordinationScore(watchTickers)); }
+      catch (e) { return Response.json({ error: String(e) }, { status: 500 }); }
+    }
+
+    if (url.pathname === '/api/ownership/coordinated-exits') {
+      const date = url.searchParams.get('date') ?? undefined;
+      const minExits = parseInt(url.searchParams.get('min_exits') ?? '3', 10);
+      try { return Response.json(await getCoordinatedExits(date, minExits)); }
+      catch (e) { return Response.json({ error: String(e) }, { status: 500 }); }
+    }
+
+    if (url.pathname === '/api/ownership/block-trades') {
+      const date = url.searchParams.get('date') ?? undefined;
+      const minDelta = parseFloat(url.searchParams.get('min_delta') ?? '5.0');
+      try { return Response.json(await getBlockTrades(date, minDelta)); }
+      catch (e) { return Response.json({ error: String(e) }, { status: 500 }); }
+    }
+
+    if (url.pathname === '/api/ownership/state-foreign-divergence') {
+      const date = url.searchParams.get('date') ?? undefined;
+      try { return Response.json(await getStateForeignDivergence(date)); }
       catch (e) { return Response.json({ error: String(e) }, { status: 500 }); }
     }
 
