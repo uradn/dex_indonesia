@@ -356,6 +356,7 @@ FLARESOLVERR_URL               # e.g. http://localhost:8191 — enables fetchVia
 # P1 Government Structure Monitor (M12 → +10/+20/+25/+75 max)
 PRESIDENT_STATUS           # active | vacant | acting (default: active)
 VP_STATUS                  # active | vacant | resigned (Gibran mundur Nov 2026 → resigned)
+VP_VACANCY_DATE            # ISO date VP seat became vacant; default 2026-11-12 (Gibran); pattern: *_VACANCY_DATE for any official
 CARETAKER_MODE             # true activates tripartite scoring (+25 M12)
 MENKEU_NAME                # → M10; default: Suahasil Nazara
 BPI_DANANTARA_CHIEF        # → M5/M6 DIM offshore; default: Rosan Roeslani
@@ -392,6 +393,9 @@ MSCI_NEXT_REBALANCING_AUM_USD_BN # est. passive outflow ($bn); set when MSCI ann
 LQ45_NEXT_REBALANCING_DATE      # IDX LQ45 reconstitution effective date
 LQ45_REMOVAL_TICKERS            # comma-separated tickers (e.g. GOTO,BUKA)
 FTSE_NEXT_REBALANCING_DATE      # FTSE EM semi-annual reconstitution effective date
+FTSE_REMOVAL_TICKERS            # comma-separated tickers removed from FTSE EM (e.g. MDKA,TINS)
+MSCI_REMOVAL_TICKERS            # comma-separated tickers removed from MSCI index (e.g. BRPT,BRMS)
+# watchTickers = union of LQ45+FTSE+MSCI removals — drives /ownership Anomalies badge + Network dashed ring
 
 # P6 Major Event Calendar (M12 → cap +8) — calendar inferred; override when schedule confirmed
 DAVOS_NEXT_DATE            # Davos/WEF Annual Meeting start; default ~Jan 20
