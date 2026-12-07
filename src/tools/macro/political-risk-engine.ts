@@ -50,6 +50,7 @@ import { fetchXSocialSentiment, type XSentimentResult } from './sources/x-social
 import { fetchPhkRelokasi, fetchPhkYtdKemnaker, type PhkRelokasiData } from './sources/phk-relokasi.js';
 import { fetchVetoPlayerFriction, type VetoPlayerData } from './sources/veto-player.js';
 import { fetchSakernas, scoreSakernas } from './sources/sakernas.js';
+import { computeGovernmentStructure, type GovernmentStructure } from './government-structure-monitor.js';
 import type { AlertLevel } from './types.js';
 
 export const POLITICAL_RISK_DESCRIPTION = `
@@ -104,6 +105,7 @@ export interface PoliticalRiskOutput {
   tavilyUnrestScore: number | null; // raw Tavily score before blending
   phkRelokasi: PhkRelokasiData | null;
   vetoPlayer: VetoPlayerData | null;      // Tsebelis veto player friction index
+  govStructure: GovernmentStructure;      // Pasal 8 succession + ministry map (Persona VI feed)
   sentimentResults: SentimentResult[];
   seasonalContext: string | null;
   topHeadlines: string[];
@@ -284,12 +286,11 @@ export async function runPoliticalRiskEngine(): Promise<PoliticalRiskOutput> {
   // ── 4. Political Risk Index ────────────────────────────────────────────────
   // Base 10 + component sum + PolEcon adjustment + Tsebelis VPI (cap at 100)
   const vetoAdj = vetoData?.scoreAdj ?? 0;
-  // VP_RESIGNATION_RISK env — set to 'active' when credible VP resignation signals appear
-  // (≥2 independent sources; e.g. CNBC Nov 11 "Gibran mundur" isu). Acemoglu-Robinson:
-  // principal-agent breakdown at top executive level = legitimacy crisis, faster than BI gov vacancy.
-  // Pattern: same as BI_GOVERNOR_VACANT (Destry episode, Aug 2026 — +10 score). Set to 'watch'
-  // for preliminary signals, 'active' only when confirmed by 2+ independent media.
-  const vpResignationAdj = process.env.VP_RESIGNATION_RISK === 'active' ? 10 : process.env.VP_RESIGNATION_RISK === 'watch' ? 4 : 0;
+  // Government Structure Monitor (Persona VI strategic feed)
+  // Tracks succession path (UUD 1945 Pasal 8), VP/President vacancy, key ministry mapping.
+  // Replaces legacy VP_RESIGNATION_RISK — backward-compatible (VP_RESIGNATION_RISK=active → vpStatus=resigned).
+  const govStructure = computeGovernmentStructure();
+  const vpResignationAdj = govStructure.scoreAdj; // unified structural score replaces legacy var
 
   // ── Sakernas informal employment (Gap #9 — BPS bi-annual) ─────────────────
   // Rising informal sector = formal job destruction → social contract stress → protest risk.
@@ -388,14 +389,8 @@ export async function runPoliticalRiskEngine(): Promise<PoliticalRiskOutput> {
     }
   }
 
-  if (vpResignationAdj > 0) {
-    const tier = process.env.VP_RESIGNATION_RISK === 'active' ? 'ACTIVE (+10 score)' : 'WATCH (+4 score)';
-    flags.push(
-      `VP RESIGNATION RISK ${tier}: credible signals of VP political instability detected. ` +
-      `Acemoglu-Robinson: principal-agent breakdown at top executive level = legitimacy crisis. ` +
-      `[Set VP_RESIGNATION_RISK=active when ≥2 independent sources confirm; =watch for preliminary signals]`,
-    );
-  }
+  // Government structure flags (Persona VI strategic feed)
+  for (const f of govStructure.flags) flags.push(f);
 
   if (sakernasScore.flag) {
     flags.push(sakernasScore.flag);
@@ -475,6 +470,7 @@ export async function runPoliticalRiskEngine(): Promise<PoliticalRiskOutput> {
     tavilyUnrestScore: tavilyUnrest?.stressScore ?? null,
     phkRelokasi: phkData,
     vetoPlayer: vetoData,
+    govStructure,
     sentimentResults,
     seasonalContext: seasonal,
     topHeadlines,
@@ -612,6 +608,20 @@ function formatOutput(output: PoliticalRiskOutput): string {
     ].join('\n') : '',
     ``,
     output.flags.length > 0 ? `## Active Flags\n${output.flags.map((f) => `- ⚠️ ${f}`).join('\n')}` : '## No Critical Flags',
+    ``,
+    `## Government Structure (Persona VI — Strategic Feed)`,
+    `| Field | Status |`,
+    `|---|---|`,
+    `| President | ${output.govStructure.presidentStatus.toUpperCase()} |`,
+    `| Vice President | ${output.govStructure.vpStatus.toUpperCase()} |`,
+    `| Succession Path | ${output.govStructure.successionPath} |`,
+    `| Caretaker Mode | ${output.govStructure.caretakerMode ? '🔴 ACTIVE' : 'inactive'} |`,
+    output.govStructure.mprElectionDeadline ? `| MPR Deadline | ${output.govStructure.mprElectionDeadline} (day ${output.govStructure.daysInMprWindow ?? 0}/30) |` : '',
+    `| Menkeu | ${output.govStructure.menkeu} → M10 |`,
+    `| Menko Perekonomian | ${output.govStructure.menkoperekonomian} → M10/M13 |`,
+    `| Menkopolhukam | ${output.govStructure.menkopolhukam} → M12 |`,
+    `| BPI Danantara | ${output.govStructure.bpiDanantaraChief} → M5/M6 |`,
+    `| Structural Score Adj | +${output.govStructure.scoreAdj} (VP:+${output.govStructure.scoreBreakdown.vpVacant} Pres:+${output.govStructure.scoreBreakdown.presidentVacant} Tripartite:+${output.govStructure.scoreBreakdown.tripartiteCaretaker} MPR:+${output.govStructure.scoreBreakdown.mprWindowDays}) |`,
     ``,
     `_Transmission: political risk → policy unpredictability → sovereign risk premium → IDR/SBN repricing._`,
     `_Sources: BPS unemployment (quarterly, ~2mo lag) · Exa news (7d, keyword-scored) · Tavily (Indonesian portals, 7d) · X API v2 (real-time, 15% noise discount)._`,
