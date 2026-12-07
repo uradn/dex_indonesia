@@ -4558,7 +4558,7 @@ const PV_HTML = `<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DALANG — Ruang Perang Strategis</title>
+<title>DALANG — Strategic War Room</title>
 <style>
   :root { --bg:#0d1117; --surface:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e;
     --accent:#58a6ff; --red:#f85149; --orange:#d29922; --yellow:#e3b341; --green:#3fb950; }
@@ -4677,7 +4677,7 @@ const PV_HTML = `<!DOCTYPE html>
 </head>
 <body>
 <header>
-  <h1>🎭 DALANG — Ruang Perang Strategis</h1>
+  <h1>🎭 DALANG — Strategic War Room</h1>
   <span id="status">Loading...</span>
   <a href="/" class="nav">Dashboard</a>
   <a href="/rr" class="nav">R&amp;R / G-G</a>
@@ -4687,16 +4687,16 @@ const PV_HTML = `<!DOCTYPE html>
 </header>
 
 <div class="tab-nav">
-  <button class="tab-btn active" id="tbtn-overview"  onclick="switchTab('overview',this)">Ringkasan</button>
+  <button class="tab-btn active" id="tbtn-overview"  onclick="switchTab('overview',this)">Overview</button>
   <button class="tab-btn"        id="tbtn-countdown" onclick="switchTab('countdown',this)">Countdown</button>
   <button class="tab-btn"        id="tbtn-heatmap"   onclick="switchTab('heatmap',this)">Heatmap</button>
-  <button class="tab-btn"        id="tbtn-history"   onclick="switchTab('history',this)">Riwayat Skor</button>
-  <button class="tab-btn"        id="tbtn-cred"      onclick="switchTab('cred',this)">Kredibilitas</button>
+  <button class="tab-btn"        id="tbtn-history"   onclick="switchTab('history',this)">Score History</button>
+  <button class="tab-btn"        id="tbtn-cred"      onclick="switchTab('cred',this)">Credibility</button>
   <button class="tab-btn"        id="tbtn-war"       onclick="switchTab('war',this)">War Room</button>
-  <button class="tab-btn"        id="tbtn-market"    onclick="switchTab('market',this)">Kepemilikan</button>
+  <button class="tab-btn"        id="tbtn-market"    onclick="switchTab('market',this)">Ownership</button>
 </div>
 
-<!-- Tab: Ringkasan -->
+<!-- Tab: Overview -->
 <div class="tab-panel active" id="tab-overview">
   <div id="ov-content" style="color:var(--muted);padding:40px;text-align:center">Loading...</div>
 </div>
@@ -4712,33 +4712,33 @@ const PV_HTML = `<!DOCTYPE html>
 <!-- Tab: Heatmap (E) -->
 <div class="tab-panel" id="tab-heatmap">
   <div class="card">
-    <div class="card-title">Cross-P Convergence Heatmap — P-modules × bulan aktif</div>
+    <div class="card-title">Cross-P Convergence Heatmap — P-modules × active months</div>
     <div id="hm-container" style="color:var(--muted)">Waiting for data...</div>
   </div>
 </div>
 
-<!-- Tab: Riwayat Skor (B) -->
+<!-- Tab: Score History (B) -->
 <div class="tab-panel" id="tab-history">
   <div class="card">
-    <div class="card-title">Riwayat Skor Modul — 84 hari terakhir (sparkline)</div>
+    <div class="card-title">Module Score History — last 84 days (sparklines)</div>
     <div id="hist-container" style="color:var(--muted)">Loading...</div>
   </div>
 </div>
 
-<!-- Tab: Kredibilitas (C) -->
+<!-- Tab: Credibility (C) -->
 <div class="tab-panel" id="tab-cred">
   <div class="card">
-    <div class="card-title">Kredibilitas Kebijakan — Bayesian Prior (lookback 730 hari)</div>
+    <div class="card-title">Policy Credibility — Bayesian Prior (730-day lookback)</div>
     <div id="cred-container" style="color:var(--muted)">Loading...</div>
   </div>
   <div class="card">
-    <div class="card-title">Interpretasi</div>
+    <div class="card-title">Interpretation</div>
     <div style="font-size:11px;line-height:1.7;color:var(--muted)">
-      Prior dihitung dari <code>announcement_outcomes</code> DB (27 rekaman 2020–2026) menggunakan Laplace smoothing (k=1).
-      Threshold: &gt;60% = tinggi · 40–60% = sedang · &lt;40% = rendah.
-      BI Rate: prior dari 4 guided-then-acted (lookback 730d, semua terkonfirmasi).
-      Kemenkeu fiscal: prior lebih rendah — gap antara proyeksi vs realisasi defisit besar.
-      ESDM BBM: prior tinggi — Kepmen ESDM implementasi konsisten saat harga ditetapkan.
+      Prior computed from <code>announcement_outcomes</code> DB (27 records 2020–2026) via Laplace smoothing (k=1).
+      Threshold: &gt;60% = high · 40–60% = moderate · &lt;40% = low.
+      BI Rate: prior from 4 guided-then-acted (730d lookback, all confirmed).
+      Kemenkeu fiscal: lower prior — recurring gap between deficit projection vs realization.
+      ESDM BBM: high prior — Kepmen ESDM implementation consistent once price is set.
     </div>
   </div>
 </div>
@@ -4750,8 +4750,8 @@ const PV_HTML = `<!DOCTYPE html>
     <div class="war-controls" style="margin-bottom:12px">
       <span style="color:var(--muted);font-size:11px">Filter P-actor:</span>
       <select id="war-p" class="war-select" onchange="filterWar()">
-        <option value="">Semua</option>
-        <option value="P1">P1 — Struktur Pemerintah (M12)</option>
+        <option value="">All</option>
+        <option value="P1">P1 — Govt Structure (M12)</option>
         <option value="P2">P2 — Rating Agencies (M2)</option>
         <option value="P3">P3 — OPEC+ Commodity (M4)</option>
         <option value="P4">P4 — IMF Article IV (M2+M10)</option>
@@ -4761,7 +4761,7 @@ const PV_HTML = `<!DOCTYPE html>
       </select>
       <span style="color:var(--muted);font-size:11px">Status:</span>
       <select id="war-s" class="war-select" onchange="filterWar()">
-        <option value="">Semua</option>
+        <option value="">All</option>
         <option value="armed">Armed</option>
         <option value="triggered">Triggered</option>
         <option value="closed">Closed</option>
@@ -4773,7 +4773,7 @@ const PV_HTML = `<!DOCTYPE html>
   </div>
 </div>
 
-<!-- Tab: Kepemilikan (F) -->
+<!-- Tab: Ownership (F) -->
 <div class="tab-panel" id="tab-market">
   <div id="mkt-coord" class="card">
     <div class="card-title">Coordination Score — P5/P7 Signal Bridge</div>
@@ -4850,7 +4850,7 @@ function renderDet(a) {
 
   if (pm === 'P2') {
     var ags = d.agencies || [];
-    function outlookColor(o) { return (o === 'negative' || o === 'watch_negative') ? 'var(--red)' : o === 'stable' ? 'var(--muted)' : 'var(--yellow)'; }
+    var outlookColor = function(o) { return (o === 'negative' || o === 'watch_negative') ? 'var(--red)' : o === 'stable' ? 'var(--muted)' : 'var(--yellow)'; };
     var rows2 = ags.map(function(ag) {
       return '<tr><td>' + ag.name + '</td><td style="font-weight:600">' + ag.rating + '</td><td style="color:' + outlookColor(ag.outlook) + '">' + ag.outlook + '</td><td style="color:var(--muted)">' + (ag.nextReview||'—') + '</td></tr>';
     }).join('');
@@ -4858,7 +4858,7 @@ function renderDet(a) {
       '<div style="margin-bottom:6px"><span class="det-metric"><span class="lbl">CDS:</span>' + (d.cdsLevel != null ? d.cdsLevel.toFixed(1) + 'bps' : '—') + '</span>' +
       '<span class="det-metric"><span class="lbl">Lag:</span>' + (d.lagNotch > 0 ? '+' + d.lagNotch + 'n (CDS leads)' : d.lagNotch < 0 ? d.lagNotch + 'n (agencies lead)' : 'neutral') + '</span></div>' +
       (d.dimRiskEstimate ? '<div style="color:var(--orange)">⚑ DIM risk: ' + d.dimRiskEstimate + '</div>' : '') +
-      '<div style="margin-top:6px"><a href="/ownership?tab=network" class="det-link">→ Network</a><a href="/pv?tab=cred" class="det-link" onclick="switchTab(\'cred\',document.getElementById(\'tbtn-cred\'));return false;">→ Kredibilitas</a></div>';
+      '<div style="margin-top:6px"><a href="/ownership?tab=network" class="det-link">→ Network</a><a href="/pv" class="det-link">→ Credibility tab</a></div>';
   }
 
   if (pm === 'P3') {
@@ -4935,7 +4935,7 @@ function renderOverview(ctx) {
   var cvClass = CVG_CLASS[ctx.convergenceRisk] || 'cv-moderate';
 
   var actorRows = ctx.actors.map(function(a) {
-    return '<tr onclick="toggleDet(\'' + a.pModule + '\')" style="cursor:pointer">' +
+    return '<tr onclick="toggleDet(&#39;' + a.pModule + '&#39;)" style="cursor:pointer">' +
       '<td><span class="p-badge" title="Klik expand">' + a.pModule + '</span></td>' +
       '<td>' + a.actor + '</td>' +
       '<td style="color:var(--muted)">' + a.feedsModule + '</td>' +
@@ -4946,8 +4946,8 @@ function renderOverview(ctx) {
       '<tr class="det-row"><td colspan="6" class="det-row-sep"><div class="det-panel" id="det-' + a.pModule + '">' + renderDet(a) + '</div></td></tr>';
   }).join('');
 
-  var focalRows = ctx.focalPointTimeline.map(function(fp) {
-    var pCode = (fp.actor.match(/P\d/) || ['—'])[0];
+  var focalRows = (ctx.focalPointTimeline || []).map(function(fp) {
+    var pCode = (fp.actor.match(/P\\d/) || ['—'])[0];
     return '<tr><td>' + fp.date + '</td><td>' + fp.event + '</td>' +
       '<td><span class="p-badge">' + pCode + '</span></td>' +
       '<td style="color:var(--muted)">' + fp.module + '</td>' +
@@ -4955,11 +4955,11 @@ function renderOverview(ctx) {
       '<td><span class="tag ' + (SIG_CLASS[fp.significance]||'tag-med') + '">' + fp.significance.toUpperCase() + '</span></td></tr>';
   }).join('');
 
-  var substantiveFlags = ctx.allFlags.filter(function(f) {
+  var substantiveFlags = (ctx.allFlags || []).filter(function(f) {
     return !f.includes('INDEX EVENTS:') && !f.includes('GLOBAL EVENTS CALENDAR:');
   });
   var flagHtml = substantiveFlags.map(function(f) {
-    var m = f.match(/^\[([^\]]+)\]/);
+    var m = f.match(/^\\[([^\\]]+)\\]/);
     var src = m ? m[1] : '';
     var body = src ? f.slice(src.length + 2).trim() : f;
     return '<div class="flag-line"><span class="flag-src">[' + src + ']</span>' + body + '</div>';
@@ -4967,18 +4967,18 @@ function renderOverview(ctx) {
 
   var html = '<div class="cv-banner ' + cvClass + '">' +
     '<span>⚑ CONVERGENCE: ' + ctx.convergenceRisk.toUpperCase() + '</span>' +
-    '<span style="font-size:11px;font-weight:400">' + ctx.activeModules + '/7 P-modules aktif · +' + ctx.totalStrategicAdj + 'pts · ' + ctx.date + '</span>' +
+    '<span style="font-size:11px;font-weight:400">' + ctx.activeModules + '/7 P-modules active · +' + ctx.totalStrategicAdj + 'pts · ' + ctx.date + '</span>' +
     '</div>' +
-    '<div class="card"><div class="card-title">Narasi Strategis</div><div style="font-size:12px;line-height:1.6">' + ctx.personaVINarrative + '</div></div>' +
-    '<div class="card"><div class="card-title">Strategic Actor Score Table (P1–P7) <span style="font-size:9px;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">— klik baris untuk detail ↓</span></div>' +
+    '<div class="card"><div class="card-title">Strategic Narrative</div><div style="font-size:12px;line-height:1.6">' + ctx.personaVINarrative + '</div></div>' +
+    '<div class="card"><div class="card-title">Strategic Actor Score Table (P1–P7) <span style="font-size:9px;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">— click row to expand ↓</span></div>' +
     '<table><thead><tr><th>Module</th><th>Actor</th><th>Feeds</th><th>Score Adj</th><th>Cap</th><th>Status</th></tr></thead><tbody>' + actorRows + '</tbody></table></div>';
 
-  if (ctx.focalPointTimeline.length > 0) {
-    html += '<div class="card"><div class="card-title">Focal Point Timeline — 90d berikutnya (Morris-Shin)</div>' +
-      '<table><thead><tr><th>Tanggal</th><th>Event</th><th>P</th><th>Module</th><th>T-Days</th><th>Sig</th></tr></thead><tbody>' + focalRows + '</tbody></table></div>';
+  if ((ctx.focalPointTimeline || []).length > 0) {
+    html += '<div class="card"><div class="card-title">Focal Point Timeline — next 90d (Morris-Shin)</div>' +
+      '<table><thead><tr><th>Date</th><th>Event</th><th>P</th><th>Module</th><th>T-Days</th><th>Sig</th></tr></thead><tbody>' + focalRows + '</tbody></table></div>';
   }
   if (substantiveFlags.length > 0) {
-    html += '<div class="card"><div class="card-title">Strategic Flags (semua P-modules)</div>' + flagHtml + '</div>';
+    html += '<div class="card"><div class="card-title">Strategic Flags (all P-modules)</div>' + flagHtml + '</div>';
   }
 
   document.getElementById('ov-content').outerHTML = '<div id="ov-content" style="display:flex;flex-direction:column;gap:16px">' + html + '</div>';
@@ -4988,14 +4988,14 @@ function renderOverview(ctx) {
 function renderCountdown(ctx) {
   var fps = ctx.focalPointTimeline || [];
   if (!fps.length) {
-    document.getElementById('cd-chips').innerHTML = '<span style="color:var(--muted)">Tidak ada focal point ≤90d.</span>';
+    document.getElementById('cd-chips').innerHTML = '<span style="color:var(--muted)">No focal points ≤90d.</span>';
     return;
   }
   var html = '<div class="cd-grid">';
   fps.forEach(function(fp) {
     var cls = fp.daysAway <= 7 ? 'cd-urgent' : fp.daysAway <= 14 ? 'cd-soon' : fp.daysAway <= 30 ? 'cd-watch' : 'cd-ok';
     var dc = fp.daysAway <= 7 ? 'var(--red)' : fp.daysAway <= 14 ? 'var(--orange)' : fp.daysAway <= 30 ? 'var(--yellow)' : 'var(--text)';
-    var pCode = (fp.actor.match(/P\d/) || ['—'])[0];
+    var pCode = (fp.actor.match(/P\\d/) || ['—'])[0];
     var sigTag = fp.significance === 'high' ? '<span class="tag tag-red">HIGH</span>' : '<span class="tag tag-org">MED</span>';
     html += '<div class="cd-chip ' + cls + '">' +
       '<div class="cd-days" style="color:' + dc + '">T-' + fp.daysAway + 'd</div>' +
@@ -5026,14 +5026,14 @@ function renderHeatmap(ctx) {
 
   // For each focal point, bucket by P-module + month
   var pList = ['P1','P2','P3','P4','P5','P6','P7'];
-  var pNames = { P1:'Struct Pemex', P2:'Rating Agency', P3:'OPEC+', P4:'IMF Art.IV', P5:'Index Events', P6:'Major Events', P7:'BUMN/Dntara' };
+  var pNames = { P1:'Govt Structure', P2:'Rating Agency', P3:'OPEC+', P4:'IMF Art.IV', P5:'Index Events', P6:'Major Events', P7:'BUMN/Danantara' };
   // matrix[p][month] = count
   var matrix = {};
   pList.forEach(function(p) { matrix[p] = {}; });
 
   fps.forEach(function(fp) {
     var m = fp.date.slice(0, 7);
-    var pCode = (fp.actor.match(/P\d/) || [null])[0];
+    var pCode = (fp.actor.match(/P\\d/) || [null])[0];
     if (pCode && matrix[pCode]) {
       matrix[pCode][m] = (matrix[pCode][m] || 0) + 1;
       monthSet[m] = true;
@@ -5057,8 +5057,8 @@ function renderHeatmap(ctx) {
   });
 
   html += '</tbody></table></div>';
-  html += '<div style="margin-top:12px;font-size:10px;color:var(--muted)">Legenda: &nbsp;';
-  ['0=kosong','1=1 event','2=2','3=3','4+=tinggi'].forEach(function(s, i) {
+  html += '<div style="margin-top:12px;font-size:10px;color:var(--muted)">Legend: &nbsp;';
+  ['0=empty','1=1 event','2=2','3=3','4+=high'].forEach(function(s, i) {
     var cls = ['hm-0','hm-1','hm-2','hm-3','hm-4'][i];
     html += '<span class="hm-cell ' + cls + '" style="display:inline-flex;width:auto;padding:1px 6px;border-radius:3px;margin-right:6px">' + s + '</span>';
   });
@@ -5112,7 +5112,7 @@ function renderHistory(data) {
 
   var modules = Object.keys(latest);
   if (!modules.length) {
-    document.getElementById('hist-container').innerHTML = '<span style="color:var(--muted)">Tidak ada data skor di DB (jalankan morning-check dulu).</span>';
+    document.getElementById('hist-container').innerHTML = '<span style="color:var(--muted)">No score data in DB — run morning-check first.</span>';
     return;
   }
 
@@ -5138,7 +5138,7 @@ function renderHistory(data) {
       '<div class="spark-trend">' + trend + '</div>' +
       '</div>';
   });
-  html += '</div><div style="margin-top:10px;font-size:10px;color:var(--muted)">Tren: ↑ naik ·  ↓ turun ·  → stabil (avg 3d terakhir vs avg hari ke-11-14). Tag biru = P-module terkait.</div>';
+  html += '</div><div style="margin-top:10px;font-size:10px;color:var(--muted)">Trend: ↑ rising · ↓ falling · → stable (avg last 3d vs avg day 11-14). Blue tag = related P-module.</div>';
 
   document.getElementById('hist-container').innerHTML = html;
 }
@@ -5158,7 +5158,7 @@ function loadCred() {
 
 function renderCred(items) {
   if (!items || !items.length) {
-    document.getElementById('cred-container').innerHTML = '<span style="color:var(--muted)">Tidak ada data announcement_outcomes di DB.</span>';
+    document.getElementById('cred-container').innerHTML = '<span style="color:var(--muted)">No announcement_outcomes data in DB.</span>';
     return;
   }
   var labels = {
@@ -5223,13 +5223,13 @@ function filterWar() {
     var text = ((t.primaryDivergence||'') + ' ' + (t.thesisStatement||'') + ' ' + (t.notes||'')).toLowerCase();
     return kws.some(function(k) { return text.indexOf(k) >= 0; });
   });
-  document.getElementById('war-count').textContent = filtered.length + ' analog';
+  document.getElementById('war-count').textContent = filtered.length + ' analogs';
   renderWar(filtered);
 }
 
 function renderWar(theses) {
   if (!theses.length) {
-    document.getElementById('war-container').innerHTML = '<span style="color:var(--muted)">Tidak ada thesis cocok filter.</span>';
+    document.getElementById('war-container').innerHTML = '<span style="color:var(--muted)">No theses match filter.</span>';
     return;
   }
   var html = '<table><thead><tr>' +
@@ -5264,7 +5264,7 @@ function renderWar(theses) {
 
   var triggered = theses.filter(function(t) { return t.status === 'triggered' || t.status === 'closed'; });
   html += '<div style="margin-top:10px;font-size:10px;color:var(--muted)">' +
-    theses.length + ' analog · ' + triggered.length + ' triggered/closed · KS = kill switch fired</div>';
+    theses.length + ' analogs · ' + triggered.length + ' triggered/closed · KS = kill switch fired</div>';
 
   document.getElementById('war-container').innerHTML = html;
 }
