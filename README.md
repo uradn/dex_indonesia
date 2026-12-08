@@ -49,7 +49,7 @@ Cross-confirmed modules: 1/13
 | M9 | Market Stress | IHSG P/E + breadth, valuation disconnect, **stop-loss cascade** (3 threshold nodes: 5,000/4,800/4,500 pts — mechanical forced-sell amplifier, independent of fundamentals; +10pts/node bonus) |
 | M10 | Fiscal | APBN realisasi vs target, revenue shortfall, deficit trajectory, **S&P interest/revenue threshold** (≥15% = negative action watch; BI hike cycle uplift computed), **MBG burn rate** (Rp 335T = 8.7% APBN, 4× subsidi energi), **BPDPKS biodiesel insentif** (B50 transition cost), **Danantara structural shortfall** (dividen ke APBN Rp0 2026+2027; PP Pasal 3H ayat 4 belum terbit; DIM ROAE 0,8% miss → return ke sovereign sangat kecil di tahun pertama) |
 | M11 | Domestic Pressure | PIHPS 10 komoditas pangan + BBM subsidy gap (Pertalite + Solar B50 MOPS/FAME blended) + ICP threshold watch |
-| M12 | Political Risk | Unemployment + **4-signal Exa/Tavily news** (food pressure, social unrest, political stability, **geopolitical_risk** — China drill, democratic backsliding, intl investor concern) + **governance failure** (negara absen, disaster response capacity, separatism/Dayak Borneo) + **X API v2 real-time social feed** (unrest detection, minute-zero) + **PHK/relokasi event tracker** (≥5,000 workers = FDI exit signal). Tavily geopolitical: no domain filter → AFR/SCMP/FT indexed. |
+| M12 | Political Risk | Unemployment + **4-signal Exa/Tavily news** (food pressure, social unrest, political stability, **geopolitical_risk** — China drill, democratic backsliding, intl investor concern) + **governance failure** (negara absen, disaster response capacity, **separatisme nasional: Aceh/GAM, Papua/OPM/OAP, Dayak/Borneo** — penembakan, kerusuhan etnis) + **X API v2 real-time social feed** (unrest detection, minute-zero) + **PHK/relokasi event tracker** (≥5,000 workers = FDI exit signal). Tavily geopolitical: no domain filter → AFR/SCMP/FT indexed. |
 | M13 | ULN / External Debt | DSR (IMF threshold 25%), Greenspan-Guidotti ratio, ULN/GDP, BI hedging compliance (PBI 21/14/2019; BI SULNI Playwright + Exa/Tavily news fallback), 1997 transmission mechanism |
 
 **Logika inti:** Satu modul di RED bisa noise. Dua modul di ORANGE = deteriorasi struktural. Tiga+ = systemic fragility.
@@ -68,7 +68,7 @@ Layer game-theoretic di atas 13 modul: 7 "P-module" masing-masing melacak **stra
 | P6 | Major Event Calendar (Davos/G7/JH/IMF Annual/G20/ASEAN) | M12 | `major-event-calendar.ts` | +8 |
 | P7 | BUMN/Danantara offshore + HSC reform | M5+M6 | `bumn-privatization-monitor.ts` | +8/+6 |
 
-**Unified entry point:** `computeStrategicContext()` → `src/tools/macro/strategic-context.ts`. LLM tool: `persona_vi_strategic_context`. Dashboard: **`/pv`** halaman. API: `GET /api/strategic-context`. Morning-check runs Persona VI section after all 13 modules complete (DB fresh). Convergence risk: `critical` ≥6 active P-modules, `elevated` ≥4, `moderate` ≥2.
+**Unified entry point:** `computeStrategicContext()` → `src/tools/macro/strategic-context.ts`. LLM tool: `persona_vi_strategic_context`. Dashboard: **`/pv` — Signal Desk** (7 tabs: Overview · Countdown · Heatmap · Score History · Credibility · War Room · Ownership). API: `GET /api/strategic-context`. Morning-check runs Persona VI section after all 13 modules complete (DB fresh). Convergence risk: `critical` ≥6 active P-modules, `elevated` ≥4, `moderate` ≥2.
 
 ### Research Frameworks
 
@@ -1285,7 +1285,7 @@ bun scripts/dashboard.ts   # start server
 | `/rr` | R&R / Greenspan-Guidotti page — **4 panels**: G-G Shield · 7 R&R Frameworks · MSCI Nov 2026 Reform Tracker · **r-g Debt Dynamics** (Blanchard/R&R Ch.13) |
 | `/bs` | **Big Short Thesis** — Burry-mode contrarian tracker |
 | `/ownership` | **IDX Shareholder Intelligence** — KSEI >1% holders · 8 tabs: By Emiten · By Investor · Foreign Heat · Anomalies · Network Graph · Concentration · Wash Screener · Institutions |
-| `/pv` | **Persona VI Strategic Actor Registry** — P1–P7 focal point calendar + convergence banner + score table |
+| `/pv` | **📡 Signal Desk** — P-Actor Intelligence Monitor: 7 tabs (Overview · Countdown · Heatmap · Score History · Credibility · War Room · Ownership); P1–P7 focal point calendar + convergence banner + sparklines + thesis archive |
 | `/api/strategic-context` | `computeStrategicContext()` JSON — all 7 P-modules unified |
 
 ```bash
@@ -1466,7 +1466,7 @@ ollama:*      → Ollama
               │  /    Main — 13 panels, SCD │
               │  /rr  R&R / Greenspan-Guidotti│
               │  /bs  Big Short thesis      │
-              │  /pv  Persona VI P1-P7      │
+              │  /pv  Signal Desk P1-P7     │
               └─────────────────────────────┘
 ```
 
