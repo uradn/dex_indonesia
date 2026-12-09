@@ -73,7 +73,7 @@ const DEFAULTS = {
   caretakerMode:   false,
   mprElectionDeadline: null as string | null,
   menkeu:               'Suahasil Nazara',          // Reshuffle Sep 14 2026
-  menkopolhukam:        'Budi Gunawan',
+  menkopolhukam:        'Dudung Abdurachman',       // Keppres 104/P/2026, dilantik 1 Okt 2026
   menkoperekonomian:    'Airlangga Hartarto',
   bpiDanantaraChief:    'Rosan Roeslani',
 };
