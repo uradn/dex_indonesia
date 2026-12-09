@@ -117,6 +117,24 @@ export async function runSovereignRiskEngine(): Promise<SovereignOutput> {
   }
   // Final fallback: Exa/Tavily news when all structured sources fail
   cdsPoint ??= await fetchCds5yNews();
+
+  // Engine-level sanity gate: compare against last DB value before writing.
+  // Protects against WGB/structured source returning bad data (e.g. page-layout change).
+  // Direct sources get a looser threshold (50%) vs news fallback (35% in cds-news.ts).
+  if (cdsPoint) {
+    const lastCds = await getLatestPoint('indonesia_cds_5y_bps');
+    if (lastCds && lastCds.value > 0) {
+      const engineDelta = Math.abs(cdsPoint.value - lastCds.value) / lastCds.value;
+      if (engineDelta > 0.50) {
+        console.warn(
+          `[sovereign-engine] CDS delta guard: rejected ${cdsPoint.value}bps ` +
+          `(${(engineDelta * 100).toFixed(1)}% change from ${lastCds.value}bps, max 50%). ` +
+          `Keeping prev value. Source: ${cdsPoint.source}`
+        );
+        cdsPoint = null;
+      }
+    }
+  }
   if (cdsPoint) await upsertPoints([cdsPoint]);
   if (ratingPoint) await upsertPoints([ratingPoint]);
 

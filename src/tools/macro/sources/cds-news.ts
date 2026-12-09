@@ -4,7 +4,9 @@
  * Called when Bloomberg/Refinitiv/WGB Playwright all fail to return a CDS value.
  * Parses bps values from financial news headlines + body text.
  *
- * Sanity range: 40–600bps (Indonesia peacetime 50–300; 600 = extreme crisis ceiling).
+ * Sanity range: 60–600bps (Indonesia BBB-rated floor; peacetime 60–150; crisis ceiling 600).
+ * Delta guard: reject if |new − prev| / prev > 35% — prevents "CDS naik X bps" (change)
+ *   being misread as level. Direct sources (WGB/Bloomberg/Refinitiv) bypass delta guard.
  * 1-day freshness gate — skips if DB already has CDS data < 1d old from any source.
  *
  * DB indicator: indonesia_cds_5y_bps
@@ -34,8 +36,9 @@ const QUERIES = [
   'CDS Indonesia 5 tahun basis points kredit risiko terbaru',
 ];
 
-const CDS_MIN = 40;
-const CDS_MAX = 600;
+const CDS_MIN = 60;   // Indonesia BBB floor — never below 60 in modern era
+const CDS_MAX = 600;  // 2020 COVID peak ~250; ceiling leaves room for tail events
+const CDS_MAX_DELTA_PCT = 0.35; // reject if single-day change >35% from last known value
 
 function parseCdsBps(text: string): number | null {
   const patterns: RegExp[] = [
@@ -131,10 +134,24 @@ export async function fetchCds5yNews(): Promise<MacroDataPoint | null> {
     if (ageDays < FRESHNESS_DAYS) return null;
   }
 
-  const exaResult  = await fetchViaExa();
+  const exaResult = await fetchViaExa();
   const result = exaResult.cds != null ? exaResult : await fetchViaTavily();
 
   if (result.cds == null) return null;
+
+  // Delta guard: news sources often quote change ("naik 47 bps") not level.
+  // Reject if deviation from last known value exceeds CDS_MAX_DELTA_PCT.
+  if (cached && cached.value > 0) {
+    const delta = Math.abs(result.cds - cached.value) / cached.value;
+    if (delta > CDS_MAX_DELTA_PCT) {
+      console.warn(
+        `[cds-news] delta guard rejected ${result.cds}bps — ` +
+        `${(delta * 100).toFixed(1)}% change from prev ${cached.value}bps ` +
+        `(max ${CDS_MAX_DELTA_PCT * 100}%). Source: ${result.sourceUrl}`
+      );
+      return null;
+    }
+  }
 
   const point: MacroDataPoint = {
     indicator: 'indonesia_cds_5y_bps',
