@@ -25,9 +25,21 @@
  *   SUCCESSION_ARTICLE       'normal' | 'pasal8ayat1' | 'pasal8ayat2' | 'pasal8ayat3'
  *   CARETAKER_MODE           'true' | 'false'                      default: false
  *   MPR_ELECTION_DEADLINE    ISO date — only if caretaker active
- *   MENKEU_NAME              default: Suahasil Nazara
- *   MENKOPOLHUKAM_NAME       default: (position name)
- *   MENKOPEREKONOMIAN_NAME   default: (position name)
+ *   MENKEU_NAME              default: Suahasil Nazara (Reshuffle 6, Sep 14 2026)
+ *   MENKOPOLHUKAM_NAME       default: Dudung Abdurachman (Reshuffle 7, Oct 1 2026)
+ *   MENKOPEREKONOMIAN_NAME   default: Airlangga Hartarto (unchanged)
+ *   MENKO_HILIRISASI_NAME    default: Bahlil Lahadalia (Menko Hilirisasi+Menteri ESDM, Oct 1 2026)
+ *
+ * Kabinet Merah Putih reshuffle history:
+ *   R1 Feb 19 2025 — Mendiktisaintek: Satryo → Brian Yuliarto
+ *   R2 Sep 8  2025 — Menko Polkam: Budi Gunawan dicopot; Menkeu: (interim)
+ *   R3 Sep 17 2025 — Menko Polkam: Djamari Chaniago; Menpora: Erick Thohir
+ *   R4 Oct    2025 — Wamen Dagri + Wamen Kesehatan
+ *   R5 Apr 27 2026 — 6 jabatan (Menteri LH + others)
+ *   R6 Sep 14 2026 — Menkeu: Purbaya Yudhi Sadewa → Suahasil Nazara
+ *   R7 Oct 1  2026 — 18 pejabat: Menko Polkam Dudung, Menko Hilirisasi Bahlil (merangkap ESDM),
+ *                    Menko PMK Sugiono, Menlu Arrmanatha Nasir, Kapolri Suyudi Ario Seto,
+ *                    KSP Listyo Sigit Prabowo, Wamen Menkeu x2
  */
 
 export type PresidentStatus = 'active' | 'vacant' | 'acting';
@@ -55,8 +67,9 @@ export interface GovernmentStructure {
 
   // Key ministries → Dexter module linkages
   menkeu: string;               // → M10 Fiscal (APBN direct)
-  menkopolhukam: string;        // → M12 Political
+  menkopolhukam: string;        // → M12 Political stability
   menkoperekonomian: string;    // → M10/M13 (koordinasi ekonomi)
+  menkoHilirisasi: string;      // → M4/M11 (energi/BBM/hilirisasi, Oct 2026 new Menko)
   bpiDanantaraChief: string;    // → M5/M6 (DIM offshore, capital flow)
 
   // M12 scoring
@@ -72,10 +85,11 @@ const DEFAULTS = {
   successionPath:  'normal'  as SuccessionArticle, // no vacancy yet
   caretakerMode:   false,
   mprElectionDeadline: null as string | null,
-  menkeu:               'Suahasil Nazara',          // Reshuffle Sep 14 2026
-  menkopolhukam:        'Dudung Abdurachman',       // Keppres 104/P/2026, dilantik 1 Okt 2026
-  menkoperekonomian:    'Airlangga Hartarto',
-  bpiDanantaraChief:    'Rosan Roeslani',
+  menkeu:               'Suahasil Nazara',          // Reshuffle R6 Sep 14 2026
+  menkopolhukam:        'Dudung Abdurachman',       // Reshuffle R7 Oct 1 2026 (Keppres 104/P/2026)
+  menkoperekonomian:    'Airlangga Hartarto',       // unchanged
+  menkoHilirisasi:      'Bahlil Lahadalia',         // Reshuffle R7 Oct 1 2026 — merangkap Menteri ESDM
+  bpiDanantaraChief:    'Rosan Roeslani',           // unchanged
 };
 
 export function computeGovernmentStructure(): GovernmentStructure {
@@ -107,6 +121,7 @@ export function computeGovernmentStructure(): GovernmentStructure {
   const menkeu = process.env.MENKEU_NAME ?? DEFAULTS.menkeu;
   const menkopolhukam = process.env.MENKOPOLHUKAM_NAME ?? DEFAULTS.menkopolhukam;
   const menkoperekonomian = process.env.MENKOPEREKONOMIAN_NAME ?? DEFAULTS.menkoperekonomian;
+  const menkoHilirisasi = process.env.MENKO_HILIRISASI_NAME ?? DEFAULTS.menkoHilirisasi;
   const bpiDanantaraChief = process.env.BPI_DANANTARA_CHIEF ?? DEFAULTS.bpiDanantaraChief;
 
   // ── Derive succession path ───────────────────────────────────────────────────
@@ -215,8 +230,9 @@ export function computeGovernmentStructure(): GovernmentStructure {
   flags.push(
     `GOV STRUCTURE: Menkeu ${menkeu} → M10 Fiscal. ` +
     `Menko Ekono ${menkoperekonomian} → M10/M13 coordination. ` +
+    `Menko Hilirisasi+ESDM ${menkoHilirisasi} → M4/M11 BBM/energi. ` +
     `BPI Danantara ${bpiDanantaraChief} → M5/M6 DIM offshore. ` +
-    `Menkopolhukam ${menkopolhukam} → M12 stability.`
+    `Menkopolkam ${menkopolhukam} → M12 stability.`
   );
 
   return {
@@ -230,6 +246,7 @@ export function computeGovernmentStructure(): GovernmentStructure {
     menkeu,
     menkopolhukam,
     menkoperekonomian,
+    menkoHilirisasi,
     bpiDanantaraChief,
     scoreAdj,
     scoreBreakdown: { presidentVacant, vpVacant, tripartiteCaretaker, mprWindowDays },

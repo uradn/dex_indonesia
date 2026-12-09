@@ -358,8 +358,21 @@ PRESIDENT_STATUS           # active | vacant | acting (default: active)
 VP_STATUS                  # active | vacant | resigned (Gibran mundur Nov 2026 → resigned)
 VP_VACANCY_DATE            # ISO date VP seat became vacant; default 2026-11-12 (Gibran); pattern: *_VACANCY_DATE for any official
 CARETAKER_MODE             # true activates tripartite scoring (+25 M12)
-MENKEU_NAME                # → M10; default: Suahasil Nazara
-BPI_DANANTARA_CHIEF        # → M5/M6 DIM offshore; default: Rosan Roeslani
+MENKEU_NAME                # → M10; default: Suahasil Nazara (R6 Sep 14 2026)
+MENKOPOLHUKAM_NAME         # → M12; default: Dudung Abdurachman (R7 Oct 1 2026)
+MENKOPEREKONOMIAN_NAME     # → M10/M13; default: Airlangga Hartarto (unchanged)
+MENKO_HILIRISASI_NAME      # → M4/M11 BBM/energi; default: Bahlil Lahadalia (R7 Oct 1 2026, merangkap ESDM)
+BPI_DANANTARA_CHIEF        # → M5/M6 DIM offshore; default: Rosan Roeslani (unchanged)
+# Reshuffle history Kabinet Merah Putih (update when reshuffle occurs):
+# R1 Feb 19 2025 — Mendiktisaintek: Satryo → Brian Yuliarto
+# R2 Sep 8  2025 — Menko Polkam: Budi Gunawan dicopot
+# R3 Sep 17 2025 — Menko Polkam: Djamari Chaniago; Menpora: Erick Thohir
+# R4 Oct    2025 — Wamen Dagri + Wamen Kesehatan
+# R5 Apr 27 2026 — 6 jabatan (Menteri LH + others)
+# R6 Sep 14 2026 — Menkeu: Purbaya → Suahasil Nazara
+# R7 Oct 1  2026 — 18 pejabat: Menko Polkam Dudung Abdurachman, Menko Hilirisasi+ESDM Bahlil,
+#                  Menko PMK Sugiono, Menlu Arrmanatha Nasir, Kapolri Suyudi Ario Seto,
+#                  KSP Listyo Sigit Prabowo, Wamen Menkeu x2 (Nurkolisoh + Luky Afirman)
 
 # P2 Rating Agency Monitor (M2 → cap +20) — update immediately on any rating action
 FITCH_SOVEREIGN_RATING     # e.g. BBB | BBB- | BB+
