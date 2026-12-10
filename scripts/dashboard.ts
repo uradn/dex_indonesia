@@ -5618,12 +5618,6 @@ const OWNERSHIP_HTML = `<!DOCTYPE html>
     </div>
     <div class="search-bar">
       <input id="foreign-date" type="month" style="max-width:160px">
-      <select id="foreign-filter" style="max-width:180px">
-        <option value="">Semua sektor</option>
-        <option value="bank">Banking (BRI/BCA/BBNI/BMRI/BJTM…)</option>
-        <option value="energy">Energy (ADRO/PTBA/MEDC…)</option>
-        <option value="consumer">Consumer (INDF/ICBP/MYOR…)</option>
-      </select>
       <button onclick="loadForeign()">Load</button>
     </div>
     <div id="foreign-movers-result" style="margin-bottom:12px"></div>
@@ -6142,11 +6136,8 @@ async function loadForeign() {
 
   try {
     let rows = await fetch('/api/ownership/foreign?' + qs).then(r => r.json());
-    const filter = document.getElementById('foreign-filter').value;
-    // Simple sector filter by emiten name keyword
-    if (filter === 'bank') rows = rows.filter(r => /BRI|BCA|BNI|MANDIRI|CIMB|PANIN|BTN|MEGA|BJTM|BRIS|BJBR/i.test(r.share_code));
-    else if (filter === 'energy') rows = rows.filter(r => /ADRO|PTBA|MEDC|BUMI|ITMG|HRUM|INCO|ANTM|TINS|PSAB/i.test(r.share_code));
-    else if (filter === 'consumer') rows = rows.filter(r => /INDF|ICBP|MYOR|ULTJ|CLEO|HOKI|SIDO|KAEF|KLBF/i.test(r.share_code));
+    const tickers = SECTOR_TICKERS[foreignTrendSector];
+    if (tickers) rows = rows.filter(r => tickers.includes(r.share_code));
 
     if (!rows?.length) { el.innerHTML = '<div class="empty">Tidak ada data.</div>'; return; }
 
@@ -6213,6 +6204,14 @@ async function loadEmitenHistory(code) {
 var foreignTrendChart = null;
 var foreignTrendData = null;
 var foreignTrendSector = 'all';
+var SECTOR_TICKERS = {
+  finance:   ['BBCA','BBRI','BMRI','BBNI','BJTM','BJBR','BNGA','NISP','MEGA','BRIS','BTPS','ARTO','BBKP','PNBN','BDMN','AGRO','BCIC','BSIM','BNLI'],
+  energy:    ['ADRO','PTBA','MEDC','PGAS','ELSA','AKRA','DSSA','ITMG','HRUM','ENRG','RUIS','BUMI','BYAN','MBSS'],
+  consumer:  ['INDF','ICBP','MYOR','UNVR','SIDO','CPIN','JPFA','FOOD','MLBI','DLTA','ROTI','AMRT','WMUU','WIIM','SRBI'],
+  telco:     ['TLKM','ISAT','EXCL','TBIG','TOWR','MTEL','GOTO','BUKA'],
+  materials: ['ANTM','TINS','NIKL','MDKA','BRMS','INCO','PSAB','IFSH','ZINC'],
+  property:  ['BSDE','SMRA','CTRA','PWON','LPKR','JRPT','ASRI','DMAS','BEST'],
+};
 
 function switchTrendSector(sector) {
   foreignTrendSector = sector;
@@ -6221,6 +6220,7 @@ function switchTrendSector(sector) {
     el.classList.toggle('chip-sel', matches);
   });
   if (foreignTrendData) renderForeignTrendChart();
+  if (document.getElementById('foreign-result').innerHTML.trim()) loadForeign();
 }
 
 function renderForeignTrendChart() {
