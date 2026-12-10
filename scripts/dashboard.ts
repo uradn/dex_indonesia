@@ -24,6 +24,7 @@ import {
   getKnownVsDarkForeign, getInstitutionalFlowSignal, TRACKED_INSTITUTIONS,
   getFlagVelocity, getOwnershipFlagDiff, getCoordinationScore,
   getCoordinatedExits, getBlockTrades, getStateForeignDivergence,
+  getForeignMarketTrend,
 } from '../src/tools/ownership/ownership-db.ts';
 
 const DB_PATH = join(import.meta.dir, '../.dexter/macro/macro.db');
@@ -5427,6 +5428,8 @@ const OWNERSHIP_HTML = `<!DOCTYPE html>
   .delta-pos { color: var(--green); }
   .delta-neg { color: var(--red); }
   .chip { display: inline-block; background: rgba(88,166,255,.1); color: var(--accent); border-radius: 4px; padding: 1px 6px; font-size: 10px; margin: 1px; }
+  .chip-sel { background: rgba(88,166,255,.4); font-weight: 600; cursor: pointer; }
+  .chip-btn { cursor: pointer; user-select: none; }
   @keyframes blink-ring { 0%,100% { opacity: 0.9; } 50% { opacity: 0.1; } }
   .graph-controls { position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; gap: 6px; z-index: 10; }
   .graph-controls button { background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 11px; }
@@ -5596,6 +5599,23 @@ const OWNERSHIP_HTML = `<!DOCTYPE html>
 
   <!-- FOREIGN HEAT TAB -->
   <div class="section" id="tab-foreign">
+    <div class="card" style="margin-bottom:12px">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+        <h3 style="margin:0">Foreign vs Local Ownership Trend (9 bulan)</h3>
+        <div id="trend-sector-chips">
+          <span class="chip chip-btn chip-sel" onclick="switchTrendSector('all')">All</span>
+          <span class="chip chip-btn" onclick="switchTrendSector('finance')">Finance</span>
+          <span class="chip chip-btn" onclick="switchTrendSector('energy')">Energy</span>
+          <span class="chip chip-btn" onclick="switchTrendSector('consumer')">Consumer</span>
+          <span class="chip chip-btn" onclick="switchTrendSector('telco')">Telco</span>
+          <span class="chip chip-btn" onclick="switchTrendSector('materials')">Materials</span>
+          <span class="chip chip-btn" onclick="switchTrendSector('property')">Property</span>
+          <span class="chip chip-btn" onclick="switchTrendSector('other')">Other</span>
+        </div>
+      </div>
+      <div id="foreign-trend-loading" class="empty" style="padding:8px;font-size:11px">Loading trend…</div>
+      <canvas id="foreign-trend-chart" height="80" style="display:none"></canvas>
+    </div>
     <div class="search-bar">
       <input id="foreign-date" type="month" style="max-width:160px">
       <select id="foreign-filter" style="max-width:180px">
@@ -5809,6 +5829,7 @@ function switchTab(name) {
   if (name === 'institutions' && !instLoaded) { instLoaded = true; loadInstitutions(); loadKnownVsDark(); }
   if (name === 'anomalies' && !anomLoaded) { anomLoaded = true; autoLoadAnomalies(); }
   if (name === 'network' && !networkLoaded) { networkLoaded = true; loadNetwork(); }
+  if (name === 'foreign') { loadForeignMarketTrend(); }
 }
 
 // ── Utils ──────────────────────────────────────────────────────────────────────
@@ -6186,6 +6207,75 @@ async function loadEmitenHistory(code) {
       },
     });
   } catch { wrap.style.display = 'none'; }
+}
+
+// ── Foreign market trend (aggregate 9-month) ───────────────────────────────────
+var foreignTrendChart = null;
+var foreignTrendData = null;
+var foreignTrendSector = 'all';
+
+function switchTrendSector(sector) {
+  foreignTrendSector = sector;
+  document.querySelectorAll('#trend-sector-chips .chip-btn').forEach(function(el) {
+    var matches = el.textContent.trim().toLowerCase() === sector || (sector === 'all' && el.textContent.trim() === 'All');
+    el.classList.toggle('chip-sel', matches);
+  });
+  if (foreignTrendData) renderForeignTrendChart();
+}
+
+function renderForeignTrendChart() {
+  var rows = (foreignTrendData && foreignTrendData[foreignTrendSector]) || [];
+  var loading = document.getElementById('foreign-trend-loading');
+  var canvas = document.getElementById('foreign-trend-chart');
+  if (!rows.length) {
+    loading.textContent = 'No data for sector.';
+    loading.style.display = 'block';
+    canvas.style.display = 'none';
+    return;
+  }
+  loading.style.display = 'none';
+  canvas.style.display = 'block';
+  var labels = rows.map(function(r) { return r.date.slice(0, 7); });
+  var fData = rows.map(function(r) { return r.avg_foreign_pct; });
+  var lData = rows.map(function(r) { return r.avg_local_pct; });
+  if (foreignTrendChart) { foreignTrendChart.destroy(); foreignTrendChart = null; }
+  var ctx = canvas.getContext('2d');
+  foreignTrendChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [
+        { label: 'Rata-rata Asing %', data: fData, borderColor: '#58a6ff', backgroundColor: 'rgba(88,166,255,0.08)', tension: 0.3, pointRadius: 4, pointHoverRadius: 6 },
+        { label: 'Rata-rata Lokal %', data: lData, borderColor: '#3fb950', backgroundColor: 'rgba(63,185,80,0.08)', tension: 0.3, pointRadius: 4, pointHoverRadius: 6 },
+      ],
+    },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#7d8590', font: { size: 11 } } },
+        tooltip: {
+          backgroundColor: '#161b22', borderColor: '#30363d', borderWidth: 1,
+          titleColor: '#e6edf3', bodyColor: '#7d8590',
+          callbacks: { label: function(c) { return c.dataset.label + ': ' + c.parsed.y.toFixed(2) + '%'; } },
+        },
+      },
+      scales: {
+        x: { ticks: { color: '#7d8590', font: { size: 10 } }, grid: { color: '#21262d' } },
+        y: { ticks: { color: '#7d8590', font: { size: 10 }, callback: function(v) { return v + '%'; } }, grid: { color: '#21262d' }, min: 0 },
+      },
+    },
+  });
+}
+
+async function loadForeignMarketTrend() {
+  if (foreignTrendData) { renderForeignTrendChart(); return; }
+  var loading = document.getElementById('foreign-trend-loading');
+  try {
+    foreignTrendData = await fetch('/api/ownership/foreign-trend').then(function(r) { return r.json(); });
+    if (!foreignTrendData || !foreignTrendData.all) { loading.textContent = 'No trend data.'; return; }
+    renderForeignTrendChart();
+  } catch (e) { loading.textContent = 'Error: ' + e.message; }
 }
 
 // ── Foreign movers ─────────────────────────────────────────────────────────────
@@ -7377,6 +7467,11 @@ const server = Bun.serve({
     if (url.pathname === '/api/ownership/foreign') {
       const date = url.searchParams.get('date') ?? undefined;
       try { return Response.json(await getForeignOwnershipSummary(date)); }
+      catch (e) { return Response.json({ error: String(e) }, { status: 500 }); }
+    }
+
+    if (url.pathname === '/api/ownership/foreign-trend') {
+      try { return Response.json(await getForeignMarketTrend()); }
       catch (e) { return Response.json({ error: String(e) }, { status: 500 }); }
     }
 

@@ -416,6 +416,79 @@ export async function getEmitenHistory(code: string): Promise<{
   ).all(code.toUpperCase());
 }
 
+// Sector classification — update tickers here when IDX sector composition changes.
+// Only covers actively-traded emiten with meaningful foreign investor presence.
+// Unlisted tickers → bucketed into 'other' (shown in chart but lower signal).
+export const TREND_SECTORS: Record<string, string[]> = {
+  finance:   ['BBCA','BBRI','BMRI','BBNI','BJTM','BJBR','BNGA','NISP','MEGA','BRIS','BTPS','ARTO','BBKP','PNBN','BDMN','AGRO','BCIC','BSIM','BNLI'],
+  energy:    ['ADRO','PTBA','MEDC','PGAS','ELSA','AKRA','DSSA','ITMG','HRUM','ENRG','RUIS','BUMI','BYAN','MBSS'],
+  consumer:  ['INDF','ICBP','MYOR','UNVR','SIDO','CPIN','JPFA','FOOD','MLBI','DLTA','ROTI','AMRT','WMUU','WIIM','SRBI'],
+  telco:     ['TLKM','ISAT','EXCL','TBIG','TOWR','MTEL','GOTO','BUKA'],
+  materials: ['ANTM','TINS','NIKL','MDKA','BRMS','INCO','PSAB','IFSH','ZINC'],
+  property:  ['BSDE','SMRA','CTRA','PWON','LPKR','JRPT','ASRI','DMAS','BEST'],
+};
+
+// Pre-built reverse map: share_code → sector key
+const _tickerToSector = new Map<string, string>(
+  Object.entries(TREND_SECTORS).flatMap(([s, tickers]) => tickers.map(t => [t, s]))
+);
+
+export type TrendRow = { date: string; avg_foreign_pct: number; avg_local_pct: number; emiten_count: number };
+export type TrendBySector = Record<string, TrendRow[]>;
+
+// In-memory cache — data only changes when ownership import runs (monthly).
+// TTL 1 hour prevents stale data after a fresh import mid-session.
+let _trendCache: { data: TrendBySector; ts: number } | null = null;
+const TREND_CACHE_TTL_MS = 60 * 60 * 1000;
+
+export async function getForeignMarketTrend(): Promise<TrendBySector> {
+  const now = Date.now();
+  if (_trendCache && now - _trendCache.ts < TREND_CACHE_TTL_MS) return _trendCache.data;
+
+  const db = await openOwnershipDb();
+  // One pass: aggregate each emiten per date, classify in TypeScript
+  const raw = db.query<{ date: string; share_code: string; foreign_pct: number; local_pct: number }>(
+    `SELECT date, share_code,
+       ROUND(SUM(CASE WHEN local_foreign='A' THEN pct ELSE 0 END), 4) as foreign_pct,
+       ROUND(SUM(CASE WHEN local_foreign='L' THEN pct ELSE 0 END), 4) as local_pct
+     FROM idx_shareholders
+     GROUP BY date, share_code
+     ORDER BY date`
+  ).all();
+
+  // Bucket rows by date and sector
+  type Accum = { sumF: number; sumL: number; n: number };
+  const buckets = new Map<string, Map<string, Accum>>();
+  for (const row of raw) {
+    const sector = _tickerToSector.get(row.share_code) ?? 'other';
+    for (const key of ['all', sector]) {
+      let byDate = buckets.get(key);
+      if (!byDate) { byDate = new Map(); buckets.set(key, byDate); }
+      const acc = byDate.get(row.date) ?? { sumF: 0, sumL: 0, n: 0 };
+      acc.sumF += row.foreign_pct;
+      acc.sumL += row.local_pct;
+      acc.n += 1;
+      byDate.set(row.date, acc);
+    }
+  }
+
+  // Convert to sorted TrendRow arrays
+  const result: TrendBySector = {};
+  for (const [sectorKey, byDate] of buckets.entries()) {
+    result[sectorKey] = [...byDate.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([date, acc]) => ({
+        date,
+        avg_foreign_pct: Math.round(acc.sumF / acc.n * 100) / 100,
+        avg_local_pct:   Math.round(acc.sumL / acc.n * 100) / 100,
+        emiten_count:    acc.n,
+      }));
+  }
+
+  _trendCache = { data: result, ts: now };
+  return result;
+}
+
 export async function getForeignMovers(minDelta = 1.0, date?: string): Promise<{
   share_code: string;
   issuer_name: string;
