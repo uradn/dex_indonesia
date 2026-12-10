@@ -227,12 +227,14 @@ export function computeGovernmentStructure(): GovernmentStructure {
   }
 
   // Key ministry → module map (for Persona VI strategic reasoning)
+  // Menkopolkam domain: security forces (TNI/Polri), law enforcement, separatism, civil order.
+  // NOT monetary policy. Monetary policy pressure actors = Prabowo/Istana + Menko Perekonomian.
   flags.push(
-    `GOV STRUCTURE: Menkeu ${menkeu} → M10 Fiscal. ` +
-    `Menko Ekono ${menkoperekonomian} → M10/M13 coordination. ` +
-    `Menko Hilirisasi+ESDM ${menkoHilirisasi} → M4/M11 BBM/energi. ` +
-    `BPI Danantara ${bpiDanantaraChief} → M5/M6 DIM offshore. ` +
-    `Menkopolkam ${menkopolhukam} → M12 stability.`
+    `GOV STRUCTURE: Menkeu ${menkeu} → M10 Fiscal (APBN, SBN yield, debt service). ` +
+    `Menko Ekono ${menkoperekonomian} → M10/M13 coordination + MONETARY POLICY pressure channel (growth vs stability tradeoff). ` +
+    `Menko Hilirisasi+ESDM ${menkoHilirisasi} → M4/M11 BBM/energi harga. ` +
+    `BPI Danantara ${bpiDanantaraChief} → M5/M6 DIM offshore capital flow. ` +
+    `Menkopolkam ${menkopolhukam} → M12 security/unrest ONLY (TNI/Polri, separatisme, ketertiban sipil) — BUKAN kebijakan moneter.`
   );
 
   return {
