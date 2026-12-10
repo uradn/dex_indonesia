@@ -38,6 +38,19 @@ CREATE TABLE IF NOT EXISTS ownership_delta (
 CREATE INDEX IF NOT EXISTS idx_od_date_code ON ownership_delta(date, share_code);
 CREATE INDEX IF NOT EXISTS idx_od_investor ON ownership_delta(investor_name);
 CREATE INDEX IF NOT EXISTS idx_od_event ON ownership_delta(event);
+
+CREATE TABLE IF NOT EXISTS idx_foreign_flow_daily (
+  date TEXT NOT NULL,
+  share_code TEXT NOT NULL,
+  foreign_buy_idr_mn REAL NOT NULL DEFAULT 0,
+  foreign_sell_idr_mn REAL NOT NULL DEFAULT 0,
+  foreign_net_idr_mn REAL NOT NULL DEFAULT 0,
+  close_price REAL NOT NULL DEFAULT 0,
+  source TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (date, share_code)
+);
+CREATE INDEX IF NOT EXISTS idx_ffd_date ON idx_foreign_flow_daily(date);
+CREATE INDEX IF NOT EXISTS idx_ffd_date_net ON idx_foreign_flow_daily(date, foreign_net_idr_mn);
 `;
 
 type SqliteQuery<T> = {
@@ -1342,4 +1355,64 @@ export async function getInstitutionalFlowSignal(): Promise<{
     swf_direction,
     summary: parts.join('; '),
   };
+}
+
+// ── Daily foreign flow per stock (from IDX GetStockSummary bypass) ─────────────
+
+export interface StockFlowRow {
+  share_code: string;
+  foreign_buy_idr_mn: number;
+  foreign_sell_idr_mn: number;
+  foreign_net_idr_mn: number;
+  close_price: number;
+  source: string;
+}
+
+export interface DailyFlowSummary {
+  date: string;
+  topInflows:  StockFlowRow[];
+  topOutflows: StockFlowRow[];
+  availableDates: string[];
+}
+
+export async function upsertDailyForeignFlows(
+  date: string,
+  flows: { shareCode: string; buyIdrMn: number; sellIdrMn: number; netIdrMn: number; closePrice: number }[],
+  source: string,
+): Promise<void> {
+  const db = await openOwnershipDb();
+  for (const f of flows) {
+    db.query(
+      `INSERT OR REPLACE INTO idx_foreign_flow_daily
+         (date, share_code, foreign_buy_idr_mn, foreign_sell_idr_mn, foreign_net_idr_mn, close_price, source)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).run(date, f.shareCode, f.buyIdrMn, f.sellIdrMn, f.netIdrMn, f.closePrice, source);
+  }
+}
+
+export async function getDailyForeignFlowSummary(date?: string): Promise<DailyFlowSummary | null> {
+  const db = await openOwnershipDb();
+
+  const availableDates = db.query<{ date: string }>(
+    `SELECT DISTINCT date FROM idx_foreign_flow_daily ORDER BY date DESC LIMIT 30`,
+  ).all().map(r => r.date);
+
+  const targetDate = date ?? availableDates[0];
+  if (!targetDate) return null;
+
+  const topInflows = db.query<StockFlowRow>(
+    `SELECT share_code, foreign_buy_idr_mn, foreign_sell_idr_mn, foreign_net_idr_mn, close_price, source
+       FROM idx_foreign_flow_daily
+      WHERE date = ? AND foreign_net_idr_mn > 0
+      ORDER BY foreign_net_idr_mn DESC LIMIT 15`,
+  ).all(targetDate);
+
+  const topOutflows = db.query<StockFlowRow>(
+    `SELECT share_code, foreign_buy_idr_mn, foreign_sell_idr_mn, foreign_net_idr_mn, close_price, source
+       FROM idx_foreign_flow_daily
+      WHERE date = ? AND foreign_net_idr_mn < 0
+      ORDER BY foreign_net_idr_mn ASC LIMIT 15`,
+  ).all(targetDate);
+
+  return { date: targetDate, topInflows, topOutflows, availableDates };
 }

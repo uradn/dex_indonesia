@@ -27,8 +27,8 @@ import 'dotenv/config';
 import YahooFinance from 'yahoo-finance2';
 import { execSync } from 'node:child_process';
 import { upsertPoints, getLatestPoint } from '../src/tools/macro/time-series-db.js';
-import { fetchIdxForeignNetFlow } from '../src/tools/macro/sources/idx.js';
-import { getOwnershipFlagDiff } from '../src/tools/ownership/ownership-db.js';
+import { fetchIdxForeignNetFlow, fetchIdxTradingDaySummary } from '../src/tools/macro/sources/idx.js';
+import { getOwnershipFlagDiff, upsertDailyForeignFlows } from '../src/tools/ownership/ownership-db.js';
 import type { MacroDataPoint } from '../src/tools/macro/types.js';
 
 const TODAY = () => new Date().toISOString().slice(0, 10);
@@ -93,14 +93,32 @@ async function main() {
     console.log(`IHSG fetch error: ${String(e).slice(0, 60)}`);
   }
 
-  // --- IDX foreign net flow refresh ---
+  // --- IDX foreign net flow + per-stock breakdown ---
   try {
-    const flow = await fetchIdxForeignNetFlow();
-    if (flow !== null) {
-      points.push(flow);
-      console.log(`IDX foreign flow: ${flow.value > 0 ? '+' : ''}${flow.value.toFixed(0)} IDR bn (${flow.source})`);
+    // Primary: IDX GetStockSummary bypass — returns aggregate + per-stock
+    const summary = await fetchIdxTradingDaySummary();
+    if (summary !== null) {
+      points.push({
+        indicator: 'idx_foreign_net_buy_idr_bn',
+        category: 'flow',
+        date: summary.date,
+        value: summary.aggregateIdrBn,
+        unit: 'IDR_bn',
+        source: `${summary.source}_regular_board`,
+        fetchedAt: NOW(),
+      });
+      console.log(`IDX foreign flow (bypass): ${summary.aggregateIdrBn > 0 ? '+' : ''}${summary.aggregateIdrBn.toFixed(0)} IDR bn — ${summary.perStock.length} stocks with flow > Rp1mn`);
+      await upsertDailyForeignFlows(summary.date, summary.perStock, `${summary.source}_regular_board`);
+      console.log(`Stored per-stock daily flow: ${summary.perStock.length} records for ${summary.date}`);
     } else {
-      console.log('IDX foreign flow: not available');
+      // Fallback: aggregate-only sources (CNBC Indonesia, Playwright)
+      const flow = await fetchIdxForeignNetFlow();
+      if (flow !== null) {
+        points.push(flow);
+        console.log(`IDX foreign flow (fallback): ${flow.value > 0 ? '+' : ''}${flow.value.toFixed(0)} IDR bn (${flow.source})`);
+      } else {
+        console.log('IDX foreign flow: not available');
+      }
     }
   } catch (e) {
     console.log(`IDX flow error: ${String(e).slice(0, 60)}`);

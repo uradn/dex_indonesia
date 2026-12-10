@@ -25,6 +25,7 @@ import {
   getFlagVelocity, getOwnershipFlagDiff, getCoordinationScore,
   getCoordinatedExits, getBlockTrades, getStateForeignDivergence,
   getForeignMarketTrend,
+  getDailyForeignFlowSummary,
 } from '../src/tools/ownership/ownership-db.ts';
 
 const DB_PATH = join(import.meta.dir, '../.dexter/macro/macro.db');
@@ -5599,6 +5600,30 @@ const OWNERSHIP_HTML = `<!DOCTYPE html>
 
   <!-- FOREIGN HEAT TAB -->
   <div class="section" id="tab-foreign">
+
+    <!-- Daily Net Foreign Flow Panel -->
+    <div class="card" style="margin-bottom:12px" id="daily-flow-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px">
+        <h3 style="margin:0">IDX Daily Net Foreign Flow (Regular Board)</h3>
+        <span id="daily-flow-badge" style="font-size:11px;padding:2px 8px;border-radius:4px;font-weight:600"></span>
+      </div>
+      <div id="daily-flow-loading" class="empty" style="padding:6px;font-size:11px">Loading…</div>
+      <canvas id="daily-flow-chart" height="55" style="display:none;margin-bottom:12px"></canvas>
+      <div id="daily-flow-stocks" style="display:none">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div>
+            <div style="font-size:11px;color:var(--green);font-weight:600;margin-bottom:6px">▲ TOP INFLOW</div>
+            <div id="daily-inflow-table"></div>
+          </div>
+          <div>
+            <div style="font-size:11px;color:var(--red);font-weight:600;margin-bottom:6px">▼ TOP OUTFLOW</div>
+            <div id="daily-outflow-table"></div>
+          </div>
+        </div>
+        <div id="daily-flow-date-note" style="font-size:10px;color:var(--muted);margin-top:8px"></div>
+      </div>
+    </div>
+
     <div class="card" style="margin-bottom:12px">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
         <h3 style="margin:0">Foreign vs Local Ownership Trend (9 bulan)</h3>
@@ -5823,7 +5848,7 @@ function switchTab(name) {
   if (name === 'institutions' && !instLoaded) { instLoaded = true; loadInstitutions(); loadKnownVsDark(); }
   if (name === 'anomalies' && !anomLoaded) { anomLoaded = true; autoLoadAnomalies(); }
   if (name === 'network' && !networkLoaded) { networkLoaded = true; loadNetwork(); }
-  if (name === 'foreign') { loadForeignMarketTrend(); loadForeign(); }
+  if (name === 'foreign') { loadDailyFlow(); loadForeignMarketTrend(); loadForeign(); }
 }
 
 // ── Utils ──────────────────────────────────────────────────────────────────────
@@ -6203,6 +6228,111 @@ async function loadEmitenHistory(code) {
       },
     });
   } catch { wrap.style.display = 'none'; }
+}
+
+// ── Daily net foreign flow panel ───────────────────────────────────────────────
+var dailyFlowChart = null;
+var dailyFlowLoaded = false;
+
+async function loadDailyFlow() {
+  if (dailyFlowLoaded) return;
+  dailyFlowLoaded = true;
+  var loading = document.getElementById('daily-flow-loading');
+  var canvas = document.getElementById('daily-flow-chart');
+  var stocksDiv = document.getElementById('daily-flow-stocks');
+  var badge = document.getElementById('daily-flow-badge');
+  var dateNote = document.getElementById('daily-flow-date-note');
+  try {
+    var data = await fetch('/api/ownership/daily-flow').then(function(r) { return r.json(); });
+    var agg = data.aggregate || [];
+    var perStock = data.perStock;
+
+    // ── Aggregate bar chart ──────────────────────────────────────────────────
+    if (agg.length > 0) {
+      loading.style.display = 'none';
+      canvas.style.display = 'block';
+      var labels = agg.map(function(r) { return r.date.slice(5); }); // MM-DD
+      var values = agg.map(function(r) { return r.value; });
+      var bgColors = values.map(function(v) {
+        if (v >= 500) return 'rgba(63,185,80,0.9)';
+        if (v >= 0)   return 'rgba(63,185,80,0.5)';
+        if (v >= -500) return 'rgba(248,81,73,0.5)';
+        return 'rgba(248,81,73,0.9)';
+      });
+      var latest = agg[agg.length - 1];
+      var latestSign = latest.value >= 0 ? '+' : '';
+      badge.textContent = latestSign + latest.value.toFixed(0) + ' IDR Bn (' + latest.date + ')';
+      badge.style.background = latest.value >= 0 ? 'rgba(63,185,80,0.2)' : 'rgba(248,81,73,0.2)';
+      badge.style.color = latest.value >= 0 ? 'var(--green)' : 'var(--red)';
+      if (dailyFlowChart) { dailyFlowChart.destroy(); dailyFlowChart = null; }
+      var ctx = canvas.getContext('2d');
+      dailyFlowChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Net Foreign IDR Bn',
+            data: values,
+            backgroundColor: bgColors,
+            borderRadius: 2,
+          }],
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#161b22', borderColor: '#30363d', borderWidth: 1,
+              titleColor: '#e6edf3', bodyColor: '#7d8590',
+              callbacks: {
+                label: function(c) {
+                  var v = c.parsed.y;
+                  return (v >= 0 ? '+' : '') + v.toFixed(0) + ' IDR Bn' + (Math.abs(v) >= 500 ? ' ⚡' : '');
+                }
+              }
+            },
+            annotation: {
+              annotations: {
+                zeroLine: { type: 'line', yMin: 0, yMax: 0, borderColor: '#30363d', borderWidth: 1 },
+                posThresh: { type: 'line', yMin: 500, yMax: 500, borderColor: 'rgba(63,185,80,0.4)', borderWidth: 1, borderDash: [4,4] },
+                negThresh: { type: 'line', yMin: -500, yMax: -500, borderColor: 'rgba(248,81,73,0.4)', borderWidth: 1, borderDash: [4,4] },
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { color: '#7d8590', font: { size: 9 }, maxRotation: 45 }, grid: { color: '#21262d' } },
+            y: { ticks: { color: '#7d8590', font: { size: 10 }, callback: function(v) { return v + 'B'; } }, grid: { color: '#21262d' } },
+          },
+        },
+      });
+    } else {
+      loading.textContent = 'No aggregate flow data yet — runs after 16:05 WIB via idx-closing-check.ts';
+    }
+
+    // ── Per-stock table ──────────────────────────────────────────────────────
+    if (perStock && (perStock.topInflows && perStock.topInflows.length > 0 || perStock.topOutflows && perStock.topOutflows.length > 0)) {
+      stocksDiv.style.display = 'block';
+      function flowRow(r) {
+        var net = r.foreign_net_idr_mn;
+        var col = net >= 0 ? 'var(--green)' : 'var(--red)';
+        var sign = net >= 0 ? '+' : '';
+        return '<tr>' +
+          '<td style="font-weight:600;cursor:pointer;color:var(--accent)" onclick="document.getElementById(\'emiten-code\').value=\'' + r.share_code + '\';switchTab(\'emiten\');loadEmiten()">' + esc(r.share_code) + '</td>' +
+          '<td style="text-align:right;color:var(--green)">' + r.foreign_buy_idr_mn.toFixed(0) + '</td>' +
+          '<td style="text-align:right;color:var(--red)">' + r.foreign_sell_idr_mn.toFixed(0) + '</td>' +
+          '<td style="text-align:right;color:' + col + ';font-weight:600">' + sign + net.toFixed(0) + '</td>' +
+          '</tr>';
+      }
+      var hdr = '<table><tr><th>Ticker</th><th style="text-align:right">Buy</th><th style="text-align:right">Sell</th><th style="text-align:right">Net (IDR Mn)</th></tr>';
+      document.getElementById('daily-inflow-table').innerHTML = hdr + (perStock.topInflows || []).map(flowRow).join('') + '</table>';
+      document.getElementById('daily-outflow-table').innerHTML = hdr + (perStock.topOutflows || []).map(flowRow).join('') + '</table>';
+      dateNote.textContent = 'Data: ' + (perStock.date || '—') + ' · Source: ' + ((perStock.topInflows[0] || perStock.topOutflows[0] || {}).source || 'idx_direct') + ' · Regular board only (~40-60% of headline)';
+    } else if (agg.length > 0) {
+      stocksDiv.style.display = 'block';
+      document.getElementById('daily-inflow-table').innerHTML = '<div class="empty" style="padding:6px;font-size:11px">Per-stock data kosong — jalankan bun scripts/idx-closing-check.ts untuk populate</div>';
+      document.getElementById('daily-outflow-table').innerHTML = '';
+    }
+  } catch(e) { loading.textContent = 'Error: ' + e.message; }
 }
 
 // ── Foreign market trend (aggregate 9-month) ───────────────────────────────────
@@ -7622,6 +7752,27 @@ const server = Bun.serve({
       const date = url.searchParams.get('date') ?? undefined;
       try { return Response.json(await getStateForeignDivergence(date)); }
       catch (e) { return Response.json({ error: String(e) }, { status: 500 }); }
+    }
+
+    if (url.pathname === '/api/ownership/daily-flow') {
+      try {
+        const date = url.searchParams.get('date') ?? undefined;
+        // Per-stock breakdown from idx_foreign_flow_daily
+        const perStock = await getDailyForeignFlowSummary(date);
+        // Aggregate history from macro_series (last 60 trading days)
+        const { Database: Db60 } = await import('bun:sqlite').catch(() => ({ Database: null }));
+        let aggRows: { date: string; value: number }[] = [];
+        try {
+          const aggDb = Db60 ? new Db60(DB_PATH) : null;
+          if (aggDb) {
+            aggRows = aggDb.query<{ date: string; value: number }, []>(
+              `SELECT date, value FROM macro_series WHERE indicator='idx_foreign_net_buy_idr_bn' ORDER BY date DESC LIMIT 60`
+            ).all().reverse();
+            aggDb.close();
+          }
+        } catch { /* DB unavailable */ }
+        return Response.json({ perStock, aggregate: aggRows });
+      } catch (e) { return Response.json({ error: String(e) }, { status: 500 }); }
     }
 
     return new Response('Not found', { status: 404 });

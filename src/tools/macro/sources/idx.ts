@@ -78,38 +78,40 @@ async function fetchIdxForeignFlowCnbcIndonesia(): Promise<number | null> {
   return null;
 }
 
+// ── Shared IDX GetStockSummary bypass ──────────────────────────────────────────
+
+interface IdxStockRow {
+  code: string;
+  close: number;
+  foreignBuy: number;   // shares (not IDR)
+  foreignSell: number;  // shares (not IDR)
+}
+
+interface IdxRawResult {
+  rows: IdxStockRow[];
+  source: string;
+  date: string; // YYYY-MM-DD
+}
+
 /**
- * IDX GetStockSummary direct — Cloudflare bypass via FlareSolverr or curl-impersonate.
- *
- * Endpoint returns all 700+ stocks with ForeignBuy/ForeignSell in IDR.
- * Net flow = sum(ForeignBuy) - sum(ForeignSell) across all stocks, converted to IDR bn.
- *
- * FlareSolverr: set FLARESOLVERR_URL=http://localhost:8191
- *   docker run -p 8191:8191 ghcr.io/flaresolverr/flaresolverr:latest
- *
- * curl-impersonate: brew install curl-impersonate
- *   uses safari184 TLS fingerprint that passes idx.co.id Cloudflare as of Nov 2026
+ * Fetches IDX GetStockSummary via 3-path Cloudflare bypass and parses per-stock rows.
+ * ForeignBuy/ForeignSell are share counts. Multiply × Close to get IDR value.
+ * Covers Regular board only (~40-60% of headline; non-regular aggregate → 503).
  */
-async function fetchIdxForeignFlowDirect(): Promise<{ value: number; source: string } | null> {
-  // Build date candidates: today + up to 3 trading days back (IDX may publish summary with delay)
+async function fetchIdxRawStockSummary(): Promise<IdxRawResult | null> {
   const dateCandidates: string[] = [];
   for (let i = 0; i < 4; i++) {
     const d = new Date(Date.now() - i * 86_400_000);
-    const dow = d.getUTCDay();
-    if (dow !== 0 && dow !== 6) { // skip weekend
+    if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) {
       dateCandidates.push(d.toISOString().slice(0, 10).replace(/-/g, ''));
     }
     if (dateCandidates.length >= 3) break;
   }
-  const dateStr = dateCandidates[0] ?? new Date().toISOString().slice(0, 10).replace(/-/g, '');
 
-  let rawJson: string | null = null;
-  let usedSource = '';
-
-  // Try each date candidate, stopping at first with real data
   for (const dateCandidate of dateCandidates) {
     const url = `https://www.idx.co.id/primary/TradingSummary/GetStockSummary?length=9999&start=0&date=${dateCandidate}`;
-    rawJson = null;
+    let rawJson: string | null = null;
+    let usedSource = '';
 
     // Path A: FlareSolverr
     const solverrUrl = process.env.FLARESOLVERR_URL?.replace(/\/$/, '');
@@ -134,13 +136,10 @@ async function fetchIdxForeignFlowDirect(): Promise<{ value: number; source: str
       for (const bin of ['curl-impersonate', 'curl-impersonate-chrome']) {
         try {
           const result = spawnSync(bin, ['--impersonate', 'chrome131', '--silent', '--max-time', '15', url], {
-            encoding: 'utf8',
-            timeout: 20_000,
+            encoding: 'utf8', timeout: 20_000,
           });
           if (result.status === 0 && result.stdout.length > 100) {
-            rawJson = result.stdout;
-            usedSource = 'idx_direct_curl_impersonate';
-            break;
+            rawJson = result.stdout; usedSource = 'idx_direct_curl_impersonate'; break;
           }
         } catch { /* binary not found */ }
       }
@@ -154,75 +153,121 @@ async function fetchIdxForeignFlowDirect(): Promise<{ value: number; source: str
           `resp = req.get(${JSON.stringify(url)}, impersonate="chrome131", timeout=15)`,
           'print(resp.text)',
         ].join('; ');
-        const result = spawnSync('python3', ['-c', pyScript], {
-          encoding: 'utf8',
-          timeout: 20_000,
-        });
+        const result = spawnSync('python3', ['-c', pyScript], { encoding: 'utf8', timeout: 20_000 });
         if (result.status === 0 && result.stdout.length > 100) {
-          rawJson = result.stdout;
-          usedSource = 'idx_direct_curl_cffi';
+          rawJson = result.stdout; usedSource = 'idx_direct_curl_cffi';
         }
       } catch { /* python3 or curl_cffi not available */ }
     }
 
-    if (!rawJson) continue; // try next date with same paths... actually break here: bypass failed
+    if (!rawJson) continue;
 
-    // Parse and check if data is non-empty before accepting this date
     try {
       const jsonStart = rawJson.indexOf('{');
       const jsonEnd = rawJson.lastIndexOf('}');
-      if (jsonStart === -1 || jsonEnd === -1) { rawJson = null; continue; }
+      if (jsonStart === -1 || jsonEnd === -1) continue;
       const parsed = JSON.parse(rawJson.slice(jsonStart, jsonEnd + 1)) as {
         recordsTotal?: number;
-        data?: unknown[];
-        Data?: unknown[];
+        data?: Array<Record<string, unknown>>;
+        Data?: Array<Record<string, unknown>>;
       };
-      const total = parsed.recordsTotal ?? 0;
-      if (total === 0) { rawJson = null; continue; } // no data for this date, try T-1
-      break; // data found, stop trying dates
-    } catch { rawJson = null; continue; }
+      if (!parsed.recordsTotal) continue;
+      const rawRows = parsed.data ?? parsed.Data;
+      if (!Array.isArray(rawRows) || rawRows.length === 0) continue;
+
+      const rows: IdxStockRow[] = rawRows
+        .map(r => ({
+          code: String(r['StockCode'] ?? r['IDX_Stock_ID'] ?? r['Stock'] ?? '').trim().toUpperCase(),
+          close: Number(r['Close'] ?? r['Previous'] ?? 0),
+          foreignBuy:  Number(r['ForeignBuy']  ?? 0),
+          foreignSell: Number(r['ForeignSell'] ?? 0),
+        }))
+        .filter(r => r.code.length > 0 && r.close > 0);
+
+      if (rows.length === 0) continue;
+
+      const dateStr = `${dateCandidate.slice(0,4)}-${dateCandidate.slice(4,6)}-${dateCandidate.slice(6,8)}`;
+      return { rows, source: usedSource, date: dateStr };
+    } catch { continue; }
   }
 
-  if (!rawJson) return null;
+  return null;
+}
 
-  try {
-    // Strip HTML if FlareSolverr returned a full page instead of bare JSON
-    const jsonStart = rawJson.indexOf('{');
-    const jsonEnd = rawJson.lastIndexOf('}');
-    if (jsonStart === -1 || jsonEnd === -1) return null;
-    const cleaned = rawJson.slice(jsonStart, jsonEnd + 1);
+/** Aggregate-only wrapper — backward-compatible with existing callers. */
+async function fetchIdxForeignFlowDirect(): Promise<{ value: number; source: string } | null> {
+  const raw = await fetchIdxRawStockSummary();
+  if (!raw) return null;
+  let totalBuyIdr = 0;
+  let totalSellIdr = 0;
+  for (const r of raw.rows) {
+    totalBuyIdr  += r.foreignBuy  * r.close;
+    totalSellIdr += r.foreignSell * r.close;
+  }
+  const netIdr = totalBuyIdr - totalSellIdr;
+  if (Math.abs(netIdr) < 1_000_000) return null;
+  const netIdrBn = netIdr / 1_000_000_000;
+  if (Math.abs(netIdrBn) > 50_000) return null;
+  return { value: parseFloat(netIdrBn.toFixed(2)), source: `${raw.source}_regular_board` };
+}
 
-    const parsed = JSON.parse(cleaned) as {
-      data?: Array<Record<string, unknown>>;
-      Data?: Array<Record<string, unknown>>;
-    };
-    const rows = parsed.data ?? parsed.Data;
-    if (!Array.isArray(rows) || rows.length === 0) return null;
+// ── Per-stock daily flow types + fetch ──────────────────────────────────────────
 
-    // ForeignBuy/ForeignSell are SHARES (not IDR). Multiply by Close price per stock.
-    // Covers Regular board only (~40-60% of total headline figure; non-regular board
-    // aggregate endpoints are 503. Directionally correct for M5 signal purposes.)
-    let totalBuyIdr = 0;
-    let totalSellIdr = 0;
-    for (const row of rows as Array<Record<string, unknown>>) {
-      const close = Number((row['Close'] ?? row['Previous']) ?? 0);
-      const buyShares = Number(row['ForeignBuy'] ?? 0);
-      const sellShares = Number(row['ForeignSell'] ?? 0);
-      if (close > 0) {
-        totalBuyIdr += buyShares * close;
-        totalSellIdr += sellShares * close;
-      }
+/** Per-stock foreign flow for one trading day. Values in IDR millions. */
+export interface StockDailyFlow {
+  shareCode: string;
+  buyIdrMn:  number;
+  sellIdrMn: number;
+  netIdrMn:  number;
+  closePrice: number;
+}
+
+/** Aggregate + per-stock summary from IDX GetStockSummary for one trading day. */
+export interface IdxTradingDaySummary {
+  date: string;            // YYYY-MM-DD
+  aggregateIdrBn: number;  // total net buy (positive) / sell (negative) across all stocks
+  perStock: StockDailyFlow[]; // sorted by |netIdrMn| desc, only stocks with flow > Rp1mn
+  source: string;
+}
+
+/**
+ * Fetches IDX GetStockSummary via bypass and returns both aggregate net flow
+ * and per-stock breakdown. Preferred over fetchIdxForeignNetFlow() when
+ * per-stock data is needed. Only uses IDX direct bypass (not CNBC/Playwright).
+ */
+export async function fetchIdxTradingDaySummary(): Promise<IdxTradingDaySummary | null> {
+  const raw = await fetchIdxRawStockSummary();
+  if (!raw) return null;
+
+  let totalBuyIdr = 0;
+  let totalSellIdr = 0;
+  const perStock: StockDailyFlow[] = [];
+
+  for (const r of raw.rows) {
+    const buyIdr  = r.foreignBuy  * r.close;
+    const sellIdr = r.foreignSell * r.close;
+    totalBuyIdr  += buyIdr;
+    totalSellIdr += sellIdr;
+    if (buyIdr > 1_000_000 || sellIdr > 1_000_000) {
+      perStock.push({
+        shareCode:  r.code,
+        buyIdrMn:  parseFloat((buyIdr  / 1_000_000).toFixed(2)),
+        sellIdrMn: parseFloat((sellIdr / 1_000_000).toFixed(2)),
+        netIdrMn:  parseFloat(((buyIdr - sellIdr) / 1_000_000).toFixed(2)),
+        closePrice: r.close,
+      });
     }
-
-    const netIdr = totalBuyIdr - totalSellIdr;
-    if (Math.abs(netIdr) < 1_000_000) return null; // <Rp1mn = likely empty / parse error
-    const netIdrBn = netIdr / 1_000_000_000;
-    if (Math.abs(netIdrBn) > 50_000) return null; // >Rp50T = parse error
-
-    return { value: parseFloat(netIdrBn.toFixed(2)), source: `${usedSource}_regular_board` };
-  } catch {
-    return null;
   }
+
+  const netIdrBn = (totalBuyIdr - totalSellIdr) / 1_000_000_000;
+  if (Math.abs(netIdrBn) < 0.001 || Math.abs(netIdrBn) > 50_000) return null;
+
+  return {
+    date: raw.date,
+    aggregateIdrBn: parseFloat(netIdrBn.toFixed(2)),
+    perStock: perStock.sort((a, b) => Math.abs(b.netIdrMn) - Math.abs(a.netIdrMn)),
+    source: raw.source,
+  };
 }
 
 /**
