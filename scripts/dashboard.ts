@@ -5823,7 +5823,7 @@ function switchTab(name) {
   if (name === 'institutions' && !instLoaded) { instLoaded = true; loadInstitutions(); loadKnownVsDark(); }
   if (name === 'anomalies' && !anomLoaded) { anomLoaded = true; autoLoadAnomalies(); }
   if (name === 'network' && !networkLoaded) { networkLoaded = true; loadNetwork(); }
-  if (name === 'foreign') { loadForeignMarketTrend(); }
+  if (name === 'foreign') { loadForeignMarketTrend(); loadForeign(); }
 }
 
 // ── Utils ──────────────────────────────────────────────────────────────────────
@@ -6137,7 +6137,12 @@ async function loadForeign() {
   try {
     let rows = await fetch('/api/ownership/foreign?' + qs).then(r => r.json());
     const tickers = SECTOR_TICKERS[foreignTrendSector];
-    if (tickers) rows = rows.filter(r => tickers.includes(r.share_code));
+    if (foreignTrendSector === 'other') {
+      const allDefined = Object.values(SECTOR_TICKERS).flat();
+      rows = rows.filter(r => !allDefined.includes(r.share_code));
+    } else if (tickers) {
+      rows = rows.filter(r => tickers.includes(r.share_code));
+    }
 
     if (!rows?.length) { el.innerHTML = '<div class="empty">Tidak ada data.</div>'; return; }
 
