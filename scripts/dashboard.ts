@@ -6224,6 +6224,9 @@ function switchTrendSector(sector) {
 }
 
 function renderForeignTrendChart() {
+  document.querySelectorAll('#trend-sector-chips .chip-btn').forEach(function(el) {
+    el.classList.toggle('chip-sel', el.textContent.trim().toLowerCase() === foreignTrendSector);
+  });
   var rows = (foreignTrendData && foreignTrendData[foreignTrendSector]) || [];
   var loading = document.getElementById('foreign-trend-loading');
   var canvas = document.getElementById('foreign-trend-chart');
@@ -6262,7 +6265,7 @@ function renderForeignTrendChart() {
       },
       scales: {
         x: { ticks: { color: '#7d8590', font: { size: 10 } }, grid: { color: '#21262d' } },
-        y: { ticks: { color: '#7d8590', font: { size: 10 }, callback: function(v) { return v + '%'; } }, grid: { color: '#21262d' }, min: 0 },
+        y: { ticks: { color: '#7d8590', font: { size: 10 }, callback: function(v) { return v + '%'; } }, grid: { color: '#21262d' }, min: 0, max: 100 },
       },
     },
   });
