@@ -2172,6 +2172,10 @@ const RR_HTML = `<!DOCTYPE html>
     <div class="card-title">Trade Balance Trend — BoP External Position (M1)</div>
     <div style="color:var(--muted)">Loading…</div>
   </div>
+  <div class="card" id="panel-monetary" style="grid-column:span 2">
+    <div class="card-title">Monetary Aggregates — KLR M2/Reserves · DPK Components · M2 Growth (Kaminsky-Reinhart-Lizondo 1998 EWS)</div>
+    <div style="color:var(--muted)">Loading…</div>
+  </div>
 </div>
 <script>
 function fmtNum(v,d=2){ return v != null ? (+v).toFixed(d) : '—'; }
@@ -2796,11 +2800,119 @@ function renderCapitalFlow(flow) {
   \`;
 }
 
+function renderMonetary(data, snap) {
+  if (!data || data.error) return '<div style="color:var(--muted);font-size:11px">Data tidak tersedia</div>';
+  const monthNames = ['','Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  const fmtMonth = (d) => { if (!d) return '—'; const m = parseInt(d.slice(5,7)); return monthNames[m] + ' ' + d.slice(2,4); };
+
+  // ── Latest M2 & DPK values ──────────────────────────────────────────────
+  const m2Latest  = data.m2  && data.m2.length  > 0 ? data.m2[0]  : null;
+  const dpkLatest = data.dpk && data.dpk.length > 0 ? data.dpk[0] : null;
+  const depLatest = data.deposito && data.deposito.length > 0 ? data.deposito[0] : null;
+  const tabLatest = data.tabungan  && data.tabungan.length  > 0 ? data.tabungan[0]  : null;
+  const girLatest = data.giro      && data.giro.length      > 0 ? data.giro[0]      : null;
+  const m1m2Val   = data.m1m2 ? data.m1m2.value : null;
+  const savRat    = data.savingsRatio ? data.savingsRatio.value : null;
+
+  // ── KLR: M2 (IDR bn) ÷ USDIDR ÷ reserves (USD bn) ──────────────────────
+  const usdidr  = snap && snap.indicators ? (snap.indicators['usdidr_spot']?.value ?? null) : null;
+  const reserves = snap && snap.indicators ? (snap.indicators['bi_fx_reserves_bn']?.value ?? null) : null;
+  const m2Idr   = m2Latest ? m2Latest.value : null;
+  const m2Usd   = (m2Idr != null && usdidr != null && usdidr > 0) ? +(m2Idr / usdidr).toFixed(1) : null;
+  const klr     = (m2Usd != null && reserves != null && reserves > 0) ? +(m2Usd / reserves).toFixed(2) : null;
+  const klrCls  = klr == null ? '' : klr >= 5 ? 'red' : klr >= 3 ? 'orange' : klr >= 2 ? 'yellow' : 'green';
+  const klrLbl  = klr == null ? '—' : klr >= 5 ? 'KRITIS' : klr >= 3 ? 'Watch' : klr >= 2 ? 'Elevated' : 'Aman';
+
+  // ── M2 YoY growth bar chart ─────────────────────────────────────────────
+  const m2Series  = (data.m2 || []).slice().reverse(); // oldest→newest
+  const yoyData   = m2Series.map((p, i) => {
+    if (i < 12) return null;
+    const base = m2Series[i - 12];
+    if (!base || base.value <= 0) return null;
+    return { date: p.date, yoy: +((p.value / base.value - 1) * 100).toFixed(2) };
+  }).filter(Boolean).slice(-12);
+
+  const W = 480, H = 55;
+  const n = yoyData.length || 1;
+  const barW = Math.floor(W / n) - 2;
+  const yoyVals = yoyData.map(p => p.yoy);
+  const maxY = Math.max(...yoyVals.map(Math.abs), 1);
+  const barsSvg = yoyData.map((p, i) => {
+    const pct = Math.abs(p.yoy) / maxY;
+    const h   = Math.max(2, Math.round(pct * (H - 14)));
+    const x   = i * (barW + 2) + 1;
+    const y   = H - h - 10;
+    const col = p.yoy >= 10 ? 'var(--orange)' : p.yoy >= 6 ? 'var(--yellow)' : p.yoy >= 3 ? 'var(--green)' : 'var(--muted)';
+    const mn  = monthNames[parseInt(p.date.slice(5,7))] ?? '';
+    return \`<rect x="\${x}" y="\${y}" width="\${barW}" height="\${h}" fill="\${col}" opacity="0.75"/>
+      <text x="\${x + barW/2}" y="\${H-1}" text-anchor="middle" font-size="7" fill="var(--muted)">\${mn}</text>
+      <text x="\${x + barW/2}" y="\${y-3}" text-anchor="middle" font-size="7" fill="\${col}">\${p.yoy.toFixed(1)}%</text>\`;
+  }).join('');
+
+  const threshLine = \`<line x1="0" y1="\${H-10}" x2="\${W}" y2="\${H-10}" stroke="var(--border)" stroke-width="0.5" stroke-dasharray="3,2"/>\`;
+  const m2Chart = yoyData.length > 0
+    ? \`<svg width="\${W}" height="\${H}" style="max-width:100%">\${threshLine}\${barsSvg}</svg>\`
+    : \`<div style="font-size:10px;color:var(--muted)">Belum cukup data 24mo untuk YoY</div>\`;
+
+  // ── DPK components table ────────────────────────────────────────────────
+  const dpkTotal = dpkLatest ? dpkLatest.value : null;
+  const depPct  = (depLatest && dpkTotal) ? +(depLatest.value / dpkTotal * 100).toFixed(1) : null;
+  const tabPct  = (tabLatest && dpkTotal) ? +(tabLatest.value / dpkTotal * 100).toFixed(1) : null;
+  const girPct  = (girLatest && dpkTotal) ? +(girLatest.value / dpkTotal * 100).toFixed(1) : null;
+
+  return \`
+    <div style="display:grid;grid-template-columns:auto 1fr 1fr 1fr 1fr;gap:16px;align-items:start;margin-bottom:14px">
+      <div style="text-align:center;min-width:80px">
+        <div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px">KLR Ratio</div>
+        <div class="big-num \${klrCls}" style="font-size:28px">\${klr != null ? klr+'x' : '—'}</div>
+        <div style="margin-top:4px"><span class="tag \${klrCls}">\${klrLbl}</span></div>
+        <div style="font-size:8px;color:var(--muted);margin-top:4px">Watch ≥3x · Kritis ≥5x</div>
+      </div>
+      <div style="background:var(--bg);border-radius:5px;padding:7px 10px">
+        <div style="font-size:8px;color:var(--muted);margin-bottom:2px">M2 Supply</div>
+        <div style="font-size:14px;font-weight:700">Rp\${m2Idr ? (m2Idr/1000).toFixed(0)+'T' : '—'}</div>
+        <div style="font-size:8px;color:var(--muted)">≈ $\${m2Usd ? (m2Usd/1000).toFixed(1)+'T' : '—'} · \${m2Latest ? fmtMonth(m2Latest.date) : '—'}</div>
+      </div>
+      <div style="background:var(--bg);border-radius:5px;padding:7px 10px">
+        <div style="font-size:8px;color:var(--muted);margin-bottom:2px">DPK Total</div>
+        <div style="font-size:14px;font-weight:700">Rp\${dpkTotal ? (dpkTotal/1000).toFixed(0)+'T' : '—'}</div>
+        <div style="font-size:8px;color:var(--muted)">\${dpkLatest ? fmtMonth(dpkLatest.date) : '—'}</div>
+      </div>
+      <div style="background:var(--bg);border-radius:5px;padding:7px 10px">
+        <div style="font-size:8px;color:var(--muted);margin-bottom:2px">M1/M2 Ratio</div>
+        <div class="\${m1m2Val ? (m1m2Val < 35 ? 'red' : m1m2Val < 40 ? 'orange' : 'green') : ''}" style="font-size:14px;font-weight:700">\${m1m2Val ? m1m2Val.toFixed(1)+'%' : '—'}</div>
+        <div style="font-size:8px;color:var(--muted)">Normal 45–52%</div>
+      </div>
+      <div style="background:var(--bg);border-radius:5px;padding:7px 10px">
+        <div style="font-size:8px;color:var(--muted);margin-bottom:2px">Savings/Dep Ratio</div>
+        <div style="font-size:14px;font-weight:700">\${savRat ? savRat.toFixed(1)+'%' : '—'}</div>
+        <div style="font-size:8px;color:var(--muted)">Deposito dominance</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+      <div>
+        <div style="font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:6px">M2 YoY Growth (last 12 months)</div>
+        \${m2Chart}
+        <div style="font-size:8px;color:var(--muted);margin-top:3px">≥10% = orange (excess liquidity risk). M2/Reserves = KLR EWS threshold.</div>
+      </div>
+      <div>
+        <div style="font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:6px">DPK Composition · \${dpkLatest ? fmtMonth(dpkLatest.date) : '—'}</div>
+        \${kv('Deposito', depLatest ? 'Rp'+(depLatest.value/1000).toFixed(0)+'T ('+depPct+'%)' : '—', 'orange')}
+        \${kv('Tabungan', tabLatest ? 'Rp'+(tabLatest.value/1000).toFixed(0)+'T ('+tabPct+'%)' : '—', 'yellow')}
+        \${kv('Giro', girLatest ? 'Rp'+(girLatest.value/1000).toFixed(0)+'T ('+girPct+'%)' : '—', 'green')}
+        \${kv('Total DPK', dpkTotal ? 'Rp'+(dpkTotal/1000).toFixed(0)+'T' : '—', 'green')}
+        <div style="margin-top:8px;font-size:9px;color:var(--muted)">KLR calc: M2 IDR\${m2Idr ? ' '+( m2Idr/1000).toFixed(0)+'T' : ''} ÷ USDIDR\${usdidr ? ' '+usdidr.toFixed(0) : ''} ÷ Cadev\${reserves ? ' $'+reserves.toFixed(1)+'bn' : ''} = \${klr != null ? klr+'x' : '—'}</div>
+        <div style="margin-top:4px;font-size:8px;color:var(--muted)">Source: BI SEKI TABEL1_1.xls (monthly). Thresholds: Kaminsky-Reinhart-Lizondo (1998) EWS.</div>
+      </div>
+    </div>\`;
+}
+
 async function refresh() {
-  const [snap, flow, trade] = await Promise.all([
+  const [snap, flow, trade, monetary] = await Promise.all([
     fetch('/api/snapshot').then(r => r.json()),
     fetch('/api/idx-flow').then(r => r.json()).catch(() => null),
     fetch('/api/trade-trend').then(r => r.json()).catch(() => null),
+    fetch('/api/monetary-aggregates').then(r => r.json()).catch(() => null),
   ]);
   document.getElementById('panel-gg').innerHTML = '<div class="card-title">G-G Shield — Greenspan-Guidotti Ratio</div>' + renderGG(snap);
   document.getElementById('panel-rr').innerHTML = '<div class="card-title">R&R Open Economy — 7 Frameworks Live</div>' + renderRR(snap);
@@ -2808,6 +2920,7 @@ async function refresh() {
   document.getElementById('panel-rg').innerHTML = '<div class="card-title">r − g Debt Dynamics — Blanchard / R&R Ch.13</div>' + renderRG(snap);
   document.getElementById('panel-capital-flow').innerHTML = '<div class="card-title">Capital Flow Pressure — IDX Foreign Flow & IHSG Close</div>' + renderCapitalFlow(flow);
   document.getElementById('panel-trade-trend').innerHTML = '<div class="card-title">Trade Balance Trend — BoP External Position (M1)</div>' + renderTradeTrend(trade, snap);
+  document.getElementById('panel-monetary').innerHTML = '<div class="card-title">Monetary Aggregates — KLR M2/Reserves · DPK Components · M2 Growth (Kaminsky-Reinhart-Lizondo 1998 EWS)</div>' + renderMonetary(monetary, snap);
   document.getElementById('last-updated-rr').textContent = 'Updated ' + new Date().toLocaleTimeString('id-ID');
 }
 
@@ -7413,6 +7526,31 @@ const server = Bun.serve({
             `SELECT date, value FROM macro_series WHERE indicator = 'imports_bn' ORDER BY date DESC LIMIT 8`
           ).all();
           return Response.json({ balance, exports: exports_, imports: imports_ });
+        } finally { db.close(); }
+      } catch (e) {
+        return Response.json({ error: String(e) }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === '/api/monetary-aggregates') {
+      try {
+        const db = openDb();
+        try {
+          const q24 = (ind: string) => db.query<{ date: string; value: number }, string>(
+            `SELECT date, value FROM macro_series WHERE indicator = ? ORDER BY date DESC LIMIT 24`
+          ).all(ind);
+          const q1 = (ind: string) => db.query<{ date: string; value: number }, string>(
+            `SELECT date, value FROM macro_series WHERE indicator = ? ORDER BY date DESC LIMIT 1`
+          ).get(ind);
+          return Response.json({
+            m2:          q24('m2_money_supply_idr_bn'),
+            dpk:         q24('bank_dpk_idr_bn'),
+            deposito:    q24('bank_deposito_idr_bn').slice(0, 12),
+            tabungan:    q24('bank_tabungan_idr_bn').slice(0, 12),
+            giro:        q24('bank_giro_idr_bn').slice(0, 12),
+            m1m2:        q1('m1_m2_ratio_pct'),
+            savingsRatio: q1('bank_savings_deposito_ratio_pct'),
+          });
         } finally { db.close(); }
       } catch (e) {
         return Response.json({ error: String(e) }, { status: 500 });
