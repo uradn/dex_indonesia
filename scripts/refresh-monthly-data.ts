@@ -1,9 +1,13 @@
 /**
- * Monthly data refresh — auto-fetch BPS CPI/GDP, BI cadev, S&P PMI, SULNI ULN/GDP.
+ * Monthly data refresh — auto-fetch BPS CPI/GDP/trade, BI cadev, S&P PMI, SULNI ULN/GDP,
+ * ESDM HBA, SRBI outstanding.
  * Writes to time-series DB; dashboard picks up on next reload.
  *
  * Run manually: bun scripts/refresh-monthly-data.ts
- * Registered cron: 8th of month 09:00 WIB (02:00 UTC) — after BI releases cadev on ~7th.
+ * Registered cron: 2nd/8th/16th of month 09:00 WIB (02:00 UTC).
+ *   2nd  → CPI (released ~1st), PMI (released ~1st)
+ *   8th  → cadev (released ~7th), HBA (released ~1st week), SRBI outstanding
+ *   16th → trade balance (released ~15th), APBN revenue
  *
  * Dependencies: EXASEARCH_API_KEY (required). Reads BI_DNDF_OUTSTANDING_BN from env.
  */
@@ -70,12 +74,12 @@ function latestGdpQuarterEnd(): string {
   return `${yr - 1}-09-30`;              // Jan → Q3 prior year
 }
 
-async function searchExa(query: string): Promise<string> {
+async function searchExa(query: string, days = 50): Promise<string> {
   const key = process.env.EXASEARCH_API_KEY;
   if (!key) throw new Error('EXASEARCH_API_KEY not set');
   const { default: Exa } = await import('exa-js');
   const exa = new Exa(key);
-  const startDate = new Date(Date.now() - 45 * 86_400_000).toISOString().slice(0, 10);
+  const startDate = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
   const res = await exa.searchAndContents(query, {
     numResults: 5,
     startPublishedDate: startDate,
@@ -85,17 +89,17 @@ async function searchExa(query: string): Promise<string> {
 }
 
 async function fetchCpi(): Promise<MacroDataPoint | null> {
-  const text = await searchExa('BPS Indonesia inflasi CPI persen year-on-year yoy bulan terbaru 2026');
+  const text = await searchExa('BPS Indonesia inflasi CPI persen year-on-year yoy bulan terbaru 2026', 50);
   const val = await grokExtract(
     text,
-    'What is the latest Indonesia CPI inflation rate year-on-year (YoY) in percent? Return just the number.',
+    'What is the latest Indonesia CPI inflation rate YEAR-ON-YEAR (annual, YoY) in percent? NOT month-on-month change. For Indonesia in 2026 this is typically 2-5%. Return just the number (e.g. 3.01).',
     () => parseNum(text, [
       /inflasi.*?(\d+[.,]\d+)\s*(?:persen|%)[^\n]*(?:yoy|tahunan|year)/i,
       /annual inflation.*?(\d+[.,]\d+)\s*(?:percent|%)/i,
       /(\d+[.,]\d+)\s*(?:persen|percent)\s*(?:year.on.year|\(yoy\)|yoy)/i,
     ]),
   );
-  if (val === null || val < 0 || val > 20) return null;
+  if (val === null || val < 0.5 || val > 20) return null;
   const date = lastDayOfPrevMonth();
   console.log(`  CPI YoY: ${val}% → ${date}`);
   return { indicator: 'inflation_cpi_pct', category: 'regime', date, value: val, unit: '%', source: 'bps_exa', fetchedAt: new Date().toISOString() };
@@ -238,14 +242,72 @@ async function fetchSubsidiEnergi(): Promise<MacroDataPoint | null> {
   return { indicator: 'subsidi_energi_ytd_idr_t', category: 'fiscal', date, value: val, unit: 'IDR trillion YTD', source: 'kemenkeu_apbn_exa', fetchedAt: new Date().toISOString() };
 }
 
+async function fetchTradeBalance(): Promise<MacroDataPoint | null> {
+  // BPS releases trade data ~15th of following month; run on 16th → need 50d window to find data
+  const text = await searchExa('BPS neraca perdagangan Indonesia surplus defisit miliar dolar Oktober November 2026', 50);
+  const val = await grokExtract(
+    text,
+    'What is the latest Indonesia MONTHLY trade balance (neraca perdagangan bulanan) in USD billion for the most recent single month (not cumulative YTD)? Positive = surplus, negative = deficit. Return just the number (e.g. 1.65).',
+    () => parseNum(text, [
+      /surplus.*?USD?\s*(\d+[.,]\d+)\s*(?:miliar|billion)/i,
+      /neraca perdagangan.*?(\d+[.,]\d+)\s*(?:miliar|billion)/i,
+      /trade balance.*?(\d+[.,]\d+)\s*(?:billion|bn)/i,
+    ]),
+  );
+  if (val === null || Math.abs(val) > 20) return null;
+  // Use last day of month-before-last (BPS releases ~15th of following month)
+  const d = new Date();
+  d.setDate(0); d.setDate(0); // 2 months back
+  const date = new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().slice(0, 10);
+  console.log(`  Trade Balance: $${val}bn → ${date}`);
+  return { indicator: 'trade_balance_bn', category: 'bop', date, value: val, unit: 'bn_USD', source: 'bps_exa', fetchedAt: new Date().toISOString() };
+}
+
+async function fetchHba(): Promise<MacroDataPoint | null> {
+  const text = await searchExa('ESDM HBA harga batubara acuan Desember 2026 USD per ton Kementerian ESDM');
+  const val = await grokExtract(
+    text,
+    'What is the latest HBA (Harga Batubara Acuan) benchmark coal price in USD per ton set by Indonesia ESDM? Return just the number (e.g. 136.48).',
+    () => parseNum(text, [
+      /HBA.*?USD\s*(\d{2,3}[.,]\d+)\s*(?:per ton|\/ton)/i,
+      /batubara acuan.*?USD?\s*(\d{2,3}[.,]\d+)/i,
+      /(\d{2,3}[.,]\d+)\s*(?:USD|dolar).*?(?:ton|per ton)/i,
+    ]),
+  );
+  if (val === null || val < 50 || val > 400) return null;
+  // ESDM releases HBA twice monthly (1st and 15th); use 1st of current month
+  const now = new Date();
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  console.log(`  HBA: $${val}/ton → ${date}`);
+  return { indicator: 'hba_price_usd_ton', category: 'commodity', date, value: val, unit: 'USD/ton', source: 'esdm_exa', fetchedAt: new Date().toISOString() };
+}
+
+async function fetchSrbiOutstandingExa(): Promise<MacroDataPoint | null> {
+  const text = await searchExa('Bank Indonesia SRBI Sekuritas Rupiah outstanding beredar Desember 2026 triliun rupiah', 20);
+  const val = await grokExtract(
+    text,
+    'What is the latest SRBI (Sekuritas Rupiah Bank Indonesia) outstanding balance (saldo beredar) in trillion rupiah (triliun rupiah)? Return just the number (e.g. 962.7).',
+    () => parseNum(text, [
+      /SRBI.*?(?:outstanding|beredar|saldo).*?(\d{3,4}[.,]\d)\s*triliun/i,
+      /(\d{3,4}[.,]\d)\s*triliun.*?SRBI/i,
+      /SRBI.*?Rp\s*(\d{3,4}[.,]\d)\s*T\b/i,
+    ]),
+  );
+  if (val === null || val < 100 || val > 3000) return null;
+  const date = new Date().toISOString().slice(0, 10);
+  console.log(`  SRBI Outstanding: Rp${val}T → ${date}`);
+  return { indicator: 'srbi_outstanding_trn_idr', category: 'fx_defense', date, value: val, unit: 'IDR_trn', source: 'bi_exa', fetchedAt: new Date().toISOString() };
+}
+
 async function main() {
   console.log('=== Monthly Data Refresh — Indonesia Macro ===');
   console.log(`Run: ${new Date().toISOString()}\n`);
 
-  const FETCH_NAMES = ['CPI','GDP','Cadev','PMI','ULN/GDP','Unemployment','SubsidiEnergi','CPO'];
+  const FETCH_NAMES = ['CPI','GDP','Cadev','PMI','ULN/GDP','Unemployment','SubsidiEnergi','CPO','TradeBalance','HBA','SrbiOutstanding'];
   const results = await Promise.allSettled([
     fetchCpi(), fetchGdp(), fetchCadev(), fetchPmi(), fetchUlnGdp(),
     fetchUnemployment(), fetchSubsidiEnergi(), fetchCpo(),
+    fetchTradeBalance(), fetchHba(), fetchSrbiOutstandingExa(),
   ]);
   const points: MacroDataPoint[] = results
     .filter((r): r is PromiseFulfilledResult<MacroDataPoint | null> => r.status === 'fulfilled')
