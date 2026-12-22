@@ -41,6 +41,9 @@ bun scripts/idx-closing-check.ts         # IDX closing check: IHSG close + IDX f
 #   Writes ihsg_close_daily + ihsg_volume_daily to macro_series; macOS alert if IHSG ±1.5% or circuit breaker territory (−7%)
 #   IDX foreign flow bypass: Python curl_cffi chrome131 profile (pip install curl_cffi) → GetStockSummary Regular board
 #   Source tagged `idx_direct_curl_cffi_regular_board` (~40-60% of headline; directionally correct, prevents 21d+ stale gap)
+bun scripts/refresh-new-indicators.ts    # refresh all 13 new indicators added Dec 2026 (nickel/CDS1Y/IHSG vol/SBN%/FDI/PUAB/BPDPKS/DPR/conflict/press/retail/Gini)
+#   Computes ihsg_realized_vol_30d_pct from ihsg_close_daily DB (requires ≥20 closes)
+#   --dry-run: list last values only, no fetch. Run after morning-check or add to cron.
 bun scripts/refresh-monthly-data.ts      # manual monthly data refresh (7 indicators: CPI/GDP/cadev/PMI/ULN/unemployment/subsidi)
 bun scripts/backfill-srbi-history.ts    # backfill SRBI auction history Sep 2023→now from BI official pages (idempotent, Exa batch)
 #   --dry-run: print URLs only | --from=YYYY-MM-DD: override start date
@@ -335,9 +338,9 @@ BI_INDONIA_COMPOUNDED_30D_PCT  # e.g. 6.18682; env_manual source; range 2–12%
 BI_GWM_PCT                 # required reserve ratio %; env-always-wins over DB cache; e.g. 7.0
 # M10 Fiscal — APBN KiTa monthly pressconf (env always wins; upsert to DB on engine run)
 # Published ~10th of following month. Set from Kemenkeu konpers slides (Suahasil Nazara).
-# Latest: Oct 2026 YTD — Deficit Rp379.0T (54.9% pagu), Spending Rp2,763.1T (71.9% pagu).
-APBN_DEFICIT_YTD_IDR_T   # IDR triliun; e.g. 379.0; backfill via scripts/backfill-apbn-spending-deficit-history.ts
-APBN_SPENDING_YTD_IDR_T  # IDR triliun; e.g. 2763.1; engine uses this if DB apbn_spending_monthly_trn unavail
+# Latest: Nov 2026 YTD — Deficit Rp464.7T (67.4% pagu), Spending Rp3,383.7T (88% pagu). Suahasil konpers Dec 14.
+APBN_DEFICIT_YTD_IDR_T   # IDR triliun; e.g. 464.7; backfill via scripts/backfill-apbn-spending-deficit-history.ts
+APBN_SPENDING_YTD_IDR_T  # IDR triliun; e.g. 3383.7; engine uses this if DB apbn_spending_monthly_trn unavail
 # M9 Market Stress
 IDX_LAST_CIRCUIT_BREAKER_DATE  # YYYY-MM-DD; update when circuit breaker fires (−8% intraday halt); flag active 30d
 IDX_SHORT_SELL_VOLUME_IDR_BN   # IDR billions; manual pin when you see figure in media/terminal (IDX Oct 2026 feature, media coverage thin)
@@ -348,6 +351,31 @@ FLARESOLVERR_URL               # e.g. http://localhost:8191 — enables fetchVia
 # IDX Cloudflare bypass alternative (no Docker): pip install curl_cffi → python3 with chrome131 profile
 # Used by idx.ts fetchIdxForeignFlowDirect() Path C. Verified bypass profile: chrome131 (Nov 2026).
 # GetStockSummary: sums ForeignBuy×Close per stock (Regular board only). Non-regular aggregate (GetForeignSummary) = 503.
+
+# ── New indicators (added Dec 2026) — env always wins when set ────────────────
+# Run: bun scripts/refresh-new-indicators.ts (or add to cron after morning-check)
+# M4 Commodity
+NICKEL_LME_PRICE_USD_TON   # LME nickel spot USD/ton; Yahoo NI=F primary → Exa fallback; range 5,000–100,000
+# M2 Sovereign
+# cds_1y_bps: auto-fetched via WGB Playwright (fetchCds1yWgb in sovereign-scraper.ts). No env pin needed.
+# M9 Market
+# ihsg_volume_daily: written by idx-closing-check.ts cron (16:05 WIB Mon-Fri). No env pin.
+# ihsg_realized_vol_30d_pct: computed from ihsg_close_daily DB (≥20 closes). No env pin.
+# M10 Fiscal
+SBN_YTD_ISSUANCE_PCT       # SBN YTD issuance as % annual target; DJPPR quarterly konpers; range 10–150%
+BPDPKS_FUND_BALANCE_IDR_T  # BPDPKS CPO levy fund balance IDR triliun; B50 mandate sustainability; range 0.5–200
+# M1 BOP
+FDI_NET_BN_QUARTERLY       # BKPM net FDI inflows quarterly USD billion; range −50–100
+# M8 Banking
+BI_PUAB_ON_PCT             # BI PUAB overnight rate %; Exa primary → BI direct fallback; range 1–15
+# M12 Political Risk
+DPR_APPROVAL_PCT           # DPR institutional approval % (Indikator Politik/LSI monthly survey); range 10–90
+REGIONAL_CONFLICT_SCORE    # Papua/separatism incident score 0–100 (incident count × 5, weekly Exa)
+PRESS_FREEDOM_RANK         # RSF World Press Freedom Index rank (annual); Indonesia ~100/180; range 50–180
+# M11 Domestic
+BPS_RETAIL_SALES_GROWTH_PCT  # BI SPE retail sales growth YoY %; range −30–50
+# M12 Social
+GINI_COEFFICIENT           # BPS Gini coefficient (annual March survey); Indonesia ~0.37–0.40; range 0.25–0.65
 
 # ── Persona VI Strategic Actor Registry (P1–P7) ──────────────────────────────
 # Full docs in env.example. All optional — calendar inferred from defaults.

@@ -73,7 +73,7 @@ export async function fetchDprApproval(): Promise<MacroDataPoint | null> {
       'DPR approval rating survey Indonesia 2026 percent',
       'survei Indikator Politik DPR kepercayaan masyarakat',
     ],
-    ['indikator.or.id', 'saifulmujani.com', 'lsi.or.id', 'kompas.com', 'tempo.co', 'cnnindonesia.com'],
+    ['indikator.or.id', 'saifulmujani.com', 'lsi.or.id', 'kompas.com', 'tempo.co', 'cnnindonesia.com', 'detik.com', 'antaranews.com', 'cnbcindonesia.com', 'bisnis.com'],
     60,
   );
   const pats = [
