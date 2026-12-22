@@ -176,7 +176,7 @@ Verbatim Plt. DJA Hidayat Amir (APBN KiTa, Nov 14 2026): *"Yang menonjol adalah 
 
 **Code uses Lapsem (17,500) as baseline** — not UU (16,500) — for all GDP USD conversions and stress comparisons. Narrative divergence engine (M6) keeps UU 16,500 as reference because divergence measures gap from original legislative commitment.
 
-**Other APBN 2026 UU constants:** GDP growth 5.4% | CPI 2.5% | SBN 10Y 6.9% | Revenue 3,153.6T | Spending 3,842.7T | Deficit 2.68% GDP | Post-efisiensi spending ~3,534.7T | GDP 25,714.2T. BI Rate: 6.00% (Jul 2026: 5.50%→5.75%; Nov 17-18 2026 RDG: 5.75%→6.00% +25bps). DFR 5.25%, LF 6.75%. Term premium ~0.90% (APBN SBN 6.9% − BI Rate 6.00%); market ~1.71% (SBN 7.712% − 6.00%).
+**Other APBN 2026 UU constants:** GDP growth 5.4% | CPI 2.5% | SBN 10Y 6.9% | Revenue 3,153.6T | Spending 3,842.7T | Deficit 2.68% GDP | Post-efisiensi spending ~3,534.7T | GDP 25,714.2T. BI Rate: 6.25% (Jul 2026: 5.50%→5.75%; Nov 17-18 2026 RDG: 5.75%→6.00% +25bps; Dec 15-16 2026 RDG: 6.00%→6.25% +25bps — rupiah defense). DFR 5.50%, LF 7.00%. Cumulative 2026 hikes: 150bps from 4.75% (Jan 2026). Term premium ~0.65% (APBN SBN 6.9% − BI Rate 6.25%); market ~1.46% (SBN 7.712% − 6.25%).
 
 ## Backtest System
 
