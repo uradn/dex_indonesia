@@ -41,15 +41,15 @@ Cross-confirmed modules: 1/13
 | M1 | BoP | Trade balance, FX reserves, synthetic CAD risk, Greenspan-Guidotti cross-feed |
 | M2 | Sovereign Risk | CDS 5Y + velocity (bps/week), SBN yield, foreign SBN %, term premium (ORANGE ≥2%), **BI yield policy flag** (Perry Jun 10 2026; review di era Destry), **S&P interest/revenue proximity risk** (>15% = negative watch; current: 20.5%) |
 | M3 | FX Defense | USDIDR z-score, pseudo-stability, BI intervention, **SRBI auction bid-cover** (weekly capital flow proxy — 1wk lead vs DJPPR), 1st/2nd-gen crisis gates |
-| M4 | Commodity | Ekspor basket (coal/CPO/nickel/LNG), oil import vulnerability, ICP threshold watch, **B50 biodiesel mandate** (Jul 1 2026 CPO diversion → BoP), **PLN coal DMO compliance** (HBA gap, TDL hike risk) |
+| M4 | Commodity | Ekspor basket (coal/CPO/nickel/LNG), oil import vulnerability, ICP threshold watch, **B50 biodiesel mandate** (Jul 1 2026 CPO diversion → BoP), **PLN coal DMO compliance** (HBA gap, TDL hike risk), **nickel LME spot** (`nickel_lme_price_usd_ton` — Yahoo NI=F) |
 | M5 | Foreign Flow | EIDO ETF, silent exit detection, SSVI (Sudden Stop Vulnerability Index), **MSCI EM status** (Standalone consultation Oct 15 2026; `downgrade_risk` P(downgrade)=85%; `msciReversalProbability` field; Bryant phase tracker), May 2026 rebalancing outflow |
 | M6 | Narrative Divergence | Official guidance vs market — APBN assumptions vs aktual, BBM narrative vs cost recovery, **BPS data credibility** (3-episode timing anomaly: Agu 2025 Paramadina critique, Sep 3 2026 "selisih proyeksi dan realisasi", Nov 5 2026 GDP Q3 beat dirilis T-6d sebelum MSCI SAIR — M6 signal aktif), **Danantara management overestimate pattern** (pre-audit Rp276T → actual annualized Rp259,6T; Annual Report 2025 publik sebagai PDF tapi full LK+CALK tidak terpisah = opacity gap vs Temasek/PIF), **DIM Policy-Action Gap** (klaim market stabilizer vs aksi 86,7% offshore — 39,6% US, hanya 13,3% IDN; state capital USD7,65B tidak masuk IDX di tengah IHSG −39% YTD), **BPK LKPP irregularity** (BUMN jadi "cucu" bukan "anak" BPI Danantara — PP 15/2025 conflict dengan UU 16/2025; saham DIM dialihkan via perjanjian bukan PP sesuai Pasal 4A ayat 2) |
 | M7 | ASEAN Relative Value | IDR idiosyncratic component vs ASEAN peers (supplementary — not in SCD weight) |
 | M8 | Banking Stress | NPL (OJK/World Bank API), LDR, CAR, IndONIA corridor (DFR = BI Rate −100bps / LF = BI Rate +75bps), FSAP nexus (implied CAR hit), KLR signals, M2/FX reserves ratio, **BNPL sub-indicator** (OJK IKNB fintech NPL), **Himbara AT1 issuance** (env pin: BNI $700M Apr + Mandiri $750M Sep 2026 = $1.45B — FX mismatch on capital base), **GWM signal** (`bi-gwm.ts`: level + direction + LDR interaction; 7% Oct 23 cut from 9%; env `BI_GWM_PCT`), **OJK tier discrimination** (BPR=0 / commercial=+15 / HIMBARA=+25 — routine BPR revocations not systemic) |
-| M9 | Market Stress | IHSG P/E + breadth, valuation disconnect, **stop-loss cascade** (3 threshold nodes: 5,000/4,800/4,500 pts — mechanical forced-sell amplifier, independent of fundamentals; +10pts/node bonus) |
-| M10 | Fiscal | APBN realisasi vs target, revenue shortfall, deficit trajectory, **S&P interest/revenue threshold** (≥15% = negative action watch; BI hike cycle uplift computed), **MBG burn rate** (Rp 335T = 8.7% APBN, 4× subsidi energi), **BPDPKS biodiesel insentif** (B50 transition cost), **Danantara structural shortfall** (dividen ke APBN Rp0 2026+2027; PP Pasal 3H ayat 4 belum terbit; DIM ROAE 0,8% miss → return ke sovereign sangat kecil di tahun pertama) |
-| M11 | Domestic Pressure | PIHPS 10 komoditas pangan + BBM subsidy gap (Pertalite + Solar B50 MOPS/FAME blended) + ICP threshold watch |
-| M12 | Political Risk | Unemployment + **4-signal Exa/Tavily news** (food pressure, social unrest, political stability, **geopolitical_risk** — China drill, democratic backsliding, intl investor concern) + **governance failure** (negara absen, disaster response capacity, **separatisme nasional: Aceh/GAM, Papua/OPM/OAP, Dayak/Borneo** — penembakan, kerusuhan etnis) + **X API v2 real-time social feed** (unrest detection, minute-zero) + **PHK/relokasi event tracker** (≥5,000 workers = FDI exit signal). Tavily geopolitical: no domain filter → AFR/SCMP/FT indexed. |
+| M9 | Market Stress | IHSG P/E + breadth, valuation disconnect, **stop-loss cascade** (3 threshold nodes: 5,000/4,800/4,500 pts — mechanical forced-sell amplifier, independent of fundamentals; +10pts/node bonus), **IHSG realized vol 30d** (`ihsg_realized_vol_30d_pct` — computed from daily closes), **IHSG daily volume** (`ihsg_volume_daily` — idx-closing-check cron) |
+| M10 | Fiscal | APBN realisasi vs target, revenue shortfall, deficit trajectory, **S&P interest/revenue threshold** (≥15% = negative action watch; BI hike cycle uplift computed), **MBG burn rate** (Rp 335T = 8.7% APBN, 4× subsidi energi), **BPDPKS biodiesel insentif** (B50 transition cost), **Danantara structural shortfall** (dividen ke APBN Rp0 2026+2027; PP Pasal 3H ayat 4 belum terbit; DIM ROAE 0,8% miss → return ke sovereign sangat kecil di tahun pertama), **SBN YTD issuance %** (`sbn_ytd_issuance_pct` — DJPPR quarterly konpers), **BPDPKS fund balance** (`bpdpks_fund_balance_idr_t` — B50 mandate sustainability) |
+| M11 | Domestic Pressure | PIHPS 10 komoditas pangan + BBM subsidy gap (Pertalite + Solar B50 MOPS/FAME blended) + ICP threshold watch, **BI SPE retail sales growth** (`bps_retail_sales_growth_pct` — monthly YoY%) |
+| M12 | Political Risk | Unemployment + **4-signal Exa/Tavily news** (food pressure, social unrest, political stability, **geopolitical_risk** — China drill, democratic backsliding, intl investor concern) + **governance failure** (negara absen, disaster response capacity, **separatisme nasional: Aceh/GAM, Papua/OPM/OAP, Dayak/Borneo** — penembakan, kerusuhan etnis) + **X API v2 real-time social feed** (unrest detection, minute-zero) + **PHK/relokasi event tracker** (≥5,000 workers = FDI exit signal). Tavily geopolitical: no domain filter → AFR/SCMP/FT indexed. **DPR approval rating** (`dpr_approval_pct` — Indikator Politik/LSI monthly), **regional conflict score** (`regional_conflict_score` — Papua/separatisme incident count weekly), **RSF press freedom rank** (`press_freedom_rank` — annual), **BPS Gini coefficient** (`gini_coefficient` — annual March survey). |
 | M13 | ULN / External Debt | DSR (IMF threshold 25%), Greenspan-Guidotti ratio, ULN/GDP, BI hedging compliance (PBI 21/14/2019; BI SULNI Playwright + Exa/Tavily news fallback), 1997 transmission mechanism |
 
 **Logika inti:** Satu modul di RED bisa noise. Dua modul di ORANGE = deteriorasi struktural. Tiga+ = systemic fragility.
@@ -165,30 +165,30 @@ DOOM LOOP TERRITORY: CAR erosion 3.26pp (threshold >1.5pp)
 
 ---
 
-## 📊 Situasi Terkini — Nov 25 2026 _(snapshot; run morning-check untuk update)_
+## 📊 Situasi Terkini — Dec 22 2026 _(snapshot; run morning-check untuk update)_
 
-> Scores dari morning-check **Nov 24 2026**. Run `bun scripts/morning-check.ts` untuk refresh.
+> Scores dari morning-check **Dec 22 2026**. Run `bun scripts/morning-check.ts` untuk refresh.
 
-**SCD: 65% 🟠 ORANGE** | Thesis #15 hari ke-9 TRIGGERED | 5/13 cross-confirmed
+**SCD: 64% 🟠 ORANGE** | Thesis #15 hari ke-36 TRIGGERED | 5/13 cross-confirmed
 
 | Modul | Score | Status | Key Signal |
 |-------|-------|--------|------------|
-| M1 BoP | 25 | 🟢 GREEN | CAD Q2 −3.3% PDB 🟠; reserves $146.8B (eff $138.8B) |
-| M2 Sovereign Risk | 34 | 🟡 YELLOW | CDS 99.6bps · SBN 7.712% · term premium 1.71% |
-| M3 FX Defense | 57 | 🟠 ORANGE | Morris-Shin **ATTACK ZONE**; SRBI stale 21d; DNDF 1M zero bids Oct 27 |
-| M4 Commodity | 78 | 🔴 RED | ICP Oct $117.24 (Kepmen resmi); Brent $88.3; Coal DMO 50% |
-| M5 Foreign Flow | 28 | 🟢 GREEN | MSCI softening (Fernandez-Prabowo Nov 10 call); forced-sell execution phase berlanjut |
-| M6 Narrative | 48 | 🟡 YELLOW | BPS credibility flag; Lapsem $83 vs realisasi $117.24; elite rhetoric gap |
-| M7 ASEAN RV | — | — | IDR idiosyncratic; UIP carry −3.79pp (unattractive) |
-| M8 Banking | 43 | 🟡 YELLOW | CAR 24.1% · LDR 88.14% · GWM 7% (cut Oct 23 dari 9%); AT1 $1.45B |
-| M9 Market Stress | 0 | 🟢 GREEN | CASCADE CLEAR; IHSG 5,242 · A/D 2.14 · P/E 8.9x |
-| M10 Fiscal | 100 | 🔴 RED | Defisit 4.23% GDP; subsidi run-rate 419%; S&P ratio 20.5% |
-| M11 Domestic | 77 | 🔴 RED | Pertalite gap Rp6,676/L 🟠 · Solar B50 Rp13,347/L 🔴 |
-| M12 Political | 88 | 🔴 RED | Demo 61 titik Oct; PHK 90k YTD; approval ~63% |
+| M1 BoP | 25 | 🟢 GREEN | CAD Q2 −3.3% PDB 🟠; reserves $147.9B (eff $139.9B) |
+| M2 Sovereign Risk | 40 | 🟡 YELLOW | CDS 107.6bps · SBN 8.127% · term premium 1.88% |
+| M3 FX Defense | 53 | 🟠 ORANGE | Morris-Shin **ATTACK ZONE** (DC+31); SRBI Dec 18 = 1.78x; SRBI burden 35.3% cadev |
+| M4 Commodity | 67 | 🟠 ORANGE | Brent $88.2; Coal DMO 50%; Saudi floor $85 → cut extension likely |
+| M5 Foreign Flow | 34 | 🟡 YELLOW | MSCI Standalone consultation 35% complete; P(reversal) 18%; Bryant T+68d |
+| M6 Narrative | 47 | 🟡 YELLOW | USDIDR +11.5% vs APBN; oil belief CV 12.3%; Subsidi+Komp 104% pagu |
+| M7 ASEAN RV | 18 | 🟢 GREEN | IDR idiosyncratic; UIP carry −11.73pp (unattractive) |
+| M8 Banking | 49 | 🟡 YELLOW | CAR 24.1% · LDR 88.14% · GWM 7%; B-P spiral watch 2/3 |
+| M9 Market Stress | 30 | 🟢 GREEN | IHSG 5,165 · A/D 0.58 · P/E 7.6x · realized vol 19.2% |
+| M10 Fiscal | 87 | 🔴 RED | Defisit 4.23% GDP; Subsidi+Komp 104% pagu (Rp500T); S&P ratio 19.6% |
+| M11 Domestic | 64 | 🟠 ORANGE | Pertalite gap Rp6,928/L 🟠 · Solar B50 Rp13,346/L 🔴 · Nataru food spike |
+| M12 Political | 90 | 🔴 RED | PHK 80.8k YTD; approval ~42%; Nota Pastoral; Veto friction MODERATE |
 | M13 ULN | 5 | 🟢 GREEN | SULNI Q3 DSR 13.31% (thr 19.5%); ULN/GDP 31.2% |
 
 **Thesis #15:** CDS 99.6→192bps · IDR 18,131→20,327 · SBN 7.712→9.11% — T+90 = **Feb 14 2027**
-**Key watch:** 5 MSCI reform conditions (Fernandez Nov 10) · FOMC Dec hike odds 82.6% · Bahlil deadline 31 Des · Brent vs $100 threshold
+**Key watch:** BI Rate 6.25% (Dec 16 hike, cumul 150bps) · MSCI consultation close Apr 30 · Moody's review Jan 14 · APBN KiTa Des
 
 ---
 
@@ -231,13 +231,13 @@ DOOM LOOP TERRITORY: CAR erosion 3.26pp (threshold >1.5pp)
 
 **UU No.17/2025 lainnya:** GDP growth 5.4% | CPI 2.5% | SBN 10Y 6.9% | Revenue 3,154T | Spending 3,843T | Deficit 2.68% GDP | Post-efisiensi spending ~3,534.7T | GDP 25,714.2T
 
-### 📊 Live Readings — Nov 24 2026
+### 📊 Live Readings — Dec 22 2026
 
 > Bullets di bawah mencakup sinyal lintas-modul. Cross-ref: [Pasar Modal & FX](#pasar-modal--fx-m2m3m5m9) · [Energi & Komoditas](#energi--komoditas-m4--m11) · [Fiskal detail](#apbn-2026-baseline)
 
 #### 🏛️ Kebijakan Moneter
 
-- BI Rate: **6.00%** — **hike +25bps RDG Nov 17-18 2026** (IDR defense + imported inflation; first hike since Jul 2026); DFR **5.25%**, LF **6.75%** | sebelumnya: 5.75% ditahan Jun–Nov (5 bulan beruntun)
+- BI Rate: **6.25%** — **hike +25bps RDG Dec 15-16 2026** (IDR defense, cumul 150bps dari 4.75% Jan 2026); DFR **5.50%**, LF **7.00%** | Nov 17-18: 6.00%; sebelumnya: 5.75% ditahan Jun–Nov
 - BI Gov: **Destry Damayanti** (dilantik 2 Sep 2026, Keppres 92/P/2026) — pro-stability + pro-growth; GWM rupiah **7%** (dipotong 23 Oct 2026 dari 9% — M8 signal active)
 - **Menkeu: Suahasil Nazara** (dilantik 14 Sep 2026, Keppres 97p/2026) — Menkeu ke-3 era Prabowo (SMI → Purbaya → Suahasil); prioritas: APBN kredibel, defisit <3% PDB, transparansi ALCo; rhetoric signal COMMITMENT (CI −6pts)
 
@@ -286,27 +286,26 @@ DOOM LOOP TERRITORY: CAR erosion 3.26pp (threshold >1.5pp)
 - **APBN per September 2026** (APBN KiTa, Oct 9): Pendapatan **Rp2.341,5T** (74.2% target) · Belanja **Rp2.660,5T** (69.2% pagu) · **Defisit Rp319T = 1.24% PDB** (9-bulan aktual) · Keseimbangan Primer **+Rp125.5T** (positif). **Subsidi+Kompensasi Energi YTD**: Rp376.8T per Sep (subsidi 222.5T + kompensasi 154.4T); **Rp333.9T per 30 Oct energi only** (Suahasil KSSK Nov 3) vs target subsidi energi original Rp87T → run-rate **~460%** 🔴; **target direvisi Rp500T** (dari Rp338T awal, Lapsem). ICP Oktober rata-rata **$93/bbl** (Suahasil KSSK). **Outlook full-year: defisit 4.23% GDP** (engine projection, melampaui 3% constitutional limit). **ICP Oktober resmi $117.24/bbl** (Kepmen ESDM No.416.K, publik Nov 2026) — lebih tinggi dari KSSK Nov 3 estimate ($93 = YTD rata-rata, bukan Oktober monthly)
 #### 💱 FX & Sovereign
 
-- Term premium: **~1.71%** (SBN 10Y 7.712% − BI Rate 6.00%) — 29bps dari ORANGE threshold 2.0% [BI Rate hike compressed spread; SBN tidak spike lebih jauh = sinyal pasar sudah pricing-in hike]
-- S&P interest/revenue ratio: **~20.5%** — 5.5pp above S&P 15% negative-watch threshold 🔴
-- USDIDR spot: **18,264** (JISDOR Nov 17, **rekor terlemah** — +10.7% vs APBN Rp16,500); cadev **$146.8B**; DNDF contingent $8B → effective **$138.8B** | **ULN SULNI Q3 2026: $458.9B** (BI SP 28/251/DKom Nov 16); beban IDR **Rp8.375,8T** = **+Rp172T** dalam 7 minggu vs Sep 30 | short-term 15.70% (update dari 15.47% Q4 2024)
+- Term premium: **~1.88%** (SBN 10Y 8.127% − BI Rate 6.25%) — approaching ORANGE threshold 2.0%
+- S&P interest/revenue ratio: **~19.6%** — 4.6pp above S&P 15% negative-watch threshold 🔴
+- USDIDR spot: **18,426** (Dec 22; +11.7% vs APBN Rp16,500); cadev **$147.9B** (Nov 30); DNDF contingent $8B → effective **$139.9B** | **ULN SULNI Q3 2026: $458.9B**; short-term 15.74%
 - **CAD Q2 2026: −$12.5B = −3.3% PDB** — melampaui R&R 3% danger zone
-- CDS 5Y: **99.6bps** (Nov 24 morning-check); SBN 10Y: **7.712%**; **SBN-UST spread 2.79pp 🟠**; UIP real carry **−3.79pp** (unattractive — IDR depreciation 6.58% annualized); BI abstain 10Y+ SBN purchases; FSAP CAR erosion **~1.4pp**; shadow rate implied IDR **19,623** (8mo ke floor)
-- **US CPI Sep 2026: 3.7% YoY** (+0.6% MoM, core 2.6%) — beat konsensus 3.6%; gasoline +9.1% (Hormuz effect); **FOMC Oct 28 ✅ HOLD 10-2** — Fed funds tetap 3.75–4.00%; dissenter Cook + Hammack mau hike; Dec 2026 hike odds **82.6%**; Fed funds rate **4.00%** (naik 25bps Sep 16); double-whammy aktif: MSCI domestic + Fed hawkish Des
+- CDS 5Y: **107.6bps** (Dec 22); SBN 10Y: **8.127%**; **SBN-UST spread 3.12pp 🟠**; UIP real carry **−11.73pp** (unattractive); FSAP CAR erosion **~1.9pp**; shadow rate implied IDR **20,071** (8mo ke floor)
 #### 🛢️ Energi & BBM
 
-- Brent: **$88.3/bbl** 🟡 ($18.3 di atas APBN $70, +26.1%; ICP Nov proj $103-109; turun dari Oct $112 peak); Pertalite gap **Rp6,676/L** 🟠; Solar B50 gap **Rp13,347/L** 🔴; subsidi energi run-rate **419% of APBN**; Coal DMO compliance 50% (HBA gap 45%)
+- Brent: **$88.2/bbl** 🟡 ($18.2 di atas APBN $70, +26%; ICP Oct actual $117.24 (Kepmen resmi); turun dari Oct $112 peak); Pertalite gap **Rp6,928/L** 🟠; Solar B50 gap **Rp13,346/L** 🔴; Subsidi+Komp **104% pagu** (Rp500T); Coal DMO compliance 50% (HBA gap 49%)
 - BBM: Pertamax Rp15.950 | Pertamax Green Rp19.150 | **Pertalite Rp10,000 + Solar Rp6,800 TIDAK NAIK** (komitmen Bahlil — tapi fiskal sudah menanggung)
 - **LNG**: JKM spot $28+/MMBtu; Hormuz effectively closed; vessel transits single digit/hari
 - **Russia-Indonesia Energy Deal**: Framework MoU ~**150 juta barel** G2G crude oil via **Lemigas** + LPG (Apr–Sep 2026); ESPO API 34–36° = Minas-compatible; "jangan tanya harga" (Bahlil); ESPO discount vs Brent est. ~$10–15/bbl → engine override: `RUSSIA_CRUDE_DISCOUNT_USD` (default 0). Lihat [Russia-Indonesia Energy Deal](#russia-indonesia-energy-deal-2026)
 #### 📈 Pasar Modal
 
 - **Rezim: Q1 Goldilocks** (Growth↑ Inflation↓) — PMI 52.4; Growth ROC +9.93%; Inflation ROC −21.38%
-- **IHSG**: **5,242 pts** 🟢 (Nov 24 morning-check) | P/E **8.9x** | **A/D ratio 2.14** 🟢 (breadth recovery kuat) | CASCADE CLEAR (M9 0/100) | P/E discount **33.5%** vs Thailand (8.9x vs 13.4x); IHSG floor estimate **3,457** (−34%, PE reversion: P(downgrade)=94%×5.5x + P(rev)=6%×12x)
+- **IHSG**: **5,165 pts** 🟢 (Dec 22) | P/E **7.6x** | **A/D ratio 0.58** 🟡 (majority stocks declining) | realized vol **19.2% ann** | M9 30/100 | P/E discount **37.7%** vs Thailand (7.6x vs 12.2x); IHSG floor estimate **4,246** (−18%, PE reversion: P(downgrade)=88%×5.5x + P(rev)=12%×12x)
 #### ⚠️ Alerts & Transmisi
 
 - **⚠️ DNDF 1M ZERO BIDS Oct 27**: BI tawarkan forward Rp18,199/USD 1 bulan — **tidak ada pembeli**. NDF offshore 18,210. Artinya: pasar ekspektasi IDR >18,199 dalam 1 bulan. Forward anchor BI gagal. `USDIDR_NDF_1M_RATE=18210` diset.
 - **⚠️ Morris-Shin ALERT ACTIVE**: oil belief dispersion (CV>12%) + CDS velocity +4.4bps/wk + **DNDF 1M failure** → self-fulfilling attack window MELEBAR; confidence gate VULNERABILITY ZONE (net DC-AC +14); SRBI sterilization burden 38.7% cadev; catalyst watch: Pertamina loss disclosure, APBN Kita quarterly
-- **⚠️ SRBI TREND ALERT**: Nov 6 = **4.92x** (Rp36.9T/Rp7.5T, solid) → Nov 20 = **1.49x** (Rp59.7T/Rp40T) — bid-cover COLLAPSED 2 minggu pasca rate hike. BI naikkan allotment 5× (sterilisasi agresif); demand tidak ikut. Foreign inflow $1B+ via SRBI Nov 20 (CNBC). Next auction: **~Dec 4-5**.
+- **⚠️ SRBI TREND**: Nov 20 = 1.49x (collapsed post-Nov hike) → **Dec 18 = 1.78x** (Rp31.08T/Rp17.5T, improved post-Dec 16 hike). Foreign inflow Rp23T Dec 18 (post-hike). Sterilization burden 35.3% cadev.
 - **⚠️ TRANSMISSION UNDERWAY (SSS=100/100)**: political stress **88/100 🔴** transmitting to financial markets (avg 41/100). Gap CLOSING — forced-sell and mandate-exit mechanics EXECUTION PHASE, not forecast. Silent phase over.
 - **✅ MSCI SAIR Nov 12 DONE** — Standalone consultation confirmed; free-float exclusions executed; `MSCI_SAIR_DATE` → `2027-05-08`. Next stage-gate: consultation close **Apr 30 2027** → decision **Jun 30 2027**. P(reversal) auto-formula ~13% base + 5pp Fernandez Nov10 = **~18%** on `/bs`.
   - **Nov 30 2026 rebalancing** (effective close Nov 30 → Dec 1): **Standard deleted:** BRPT (full exit) + BRMS (downgraded to SmallCap). **Standard remaining (7):** BBCA BBRI BMRI BBNI TLKM ASII UNTR. **SmallCap deleted:** AVIA CTRA MTEL EMTK RAJA WIFI. Net: ~43 → ~35 constituents. **Passive outflow bounded:** Rp1.2T (~$68M) per Mirae Asset + Maybank Sekuritas — BRPT Rp700B + BRMS Rp280B dominant. Distinct from $3–8B Standalone downgrade scenario (Jun 2027). Sumber: [Tempo EN](https://en.tempo.co/read/2123462/msci-dumps-8-indonesian-stocks-in-november-review-heres-the-list) · [Kontan](https://investasi.kontan.co.id/news/ada-potensi-outflow-rp-12-triliun-usai-rebalancing-msci-begini-dampaknya-ke-ihsg) · [Kalderanews](https://www.kalderanews.com/2026/11/rebalancing-msci-november-2026-saham-brpt-dan-brms-resmi-terdepak/)
@@ -424,6 +423,21 @@ RED: M10 fiscal 100 · M11 dom 100 · M12 polrisk 91 · M3 FX 77 · M4 cmdy 73 |
 Thesis #15 hari ke-17 TRIGGERED: 104→192bps (+88bps) · 18,410→20,327 (+10.4%) · 7.786→9.11% (+132bps) | all KS inactive | T+90=Feb 14 2027
 🚨 **PANDU SJAHRIR MUNDUR dari Danantara** (efektif 30 Nov 2026, diumumkan 1 Des): CIO + CEO DIM mundur — alasan resmi "fokus keluarga"; konteks: 6 hari setelah DIM profit miss 76,5% dipaparkan ke DPR. DIM kini dipimpin langsung Rosan (CEO rangkap); **tidak ada pengganti CIO**. Reuters: *"latest in a string of sudden exits by key financial leaders"*. Bloomberg: *"unexpectedly… fresh uncertainty."* M12↑ (institutional fragility); M5↑ (Pandu = face of MSCI reform dialog — bertemu Fernandez Sep 2026, hadir Bangkok — departure removes primary MSCI engagement champion, P(rev) bias turun). Lihat [README Pandu Bloomberg exposé](#-pandu-supra-sekuritas-october-2026--m6m12)
 
+**📅 Dec 7 2026** | SCD **99% 🔴 RED** | 5/13 | IHSG **5,358** · A/D n/a | CDS **107bps** | SBN **8.13%** | USDIDR **18,410** | Brent **$89.6/bbl** | Reserves **$147.9bn**
+RED: M10 fiscal 100 · M12 polrisk 90 · M4 cmdy 73 · M3 FX 77 · M11 dom 77 | YELLOW: M8 bank 48 · M6 narr 50 · M2 sov 36 | GREEN: M5 flow 30 · M1 bop 25 · M9 mkt 17
+⚠ CDS spread anomaly (47bps intraday → corrected to 107bps); /pv regex SyntaxError fix; SBN 10Y hits 8.13% (term premium 2.13%)
+
+**📅 Dec 18 2026** | SCD **88% 🔴 RED** | 5/13 | IHSG **5,192** · A/D n/a | CDS **108.1bps** | SBN **8.13%** | USDIDR ~18,400 | Brent **$87.5/bbl** | Reserves **$147.9bn** (eff $139.9bn)
+RED: M10 fiscal 100 · M12 polrisk 90 · M4 cmdy 73 · M3 FX 75 · M11 dom 88 | YELLOW: M8 bank 48 · M6 narr 50 · M2 sov 40 | GREEN: M5 flow 34 · M1 bop 25 · M9 mkt 35
+⚠ BI Rate hike +25bps Dec 15-16 RDG → 6.25% (DFR 5.50% LF 7.00%); SRBI Dec 18 = 1.78x (↑dari 1.49x, post-hike improvement); Nota Pastoral 11 Uskup; Doom Loop 75/100 5/8 | Health: 80 fresh
+Thesis #15 hari ke-32 TRIGGERED: 108.1→192bps · 18,400→20,327 · 8.13→9.11% | T+90=Feb 14 2027
+
+**📅 Dec 22 2026** | SCD **64% 🟠 ORANGE** | 5/13 | IHSG **5,165** · A/D **0.58** | CDS **107.6bps** | SBN **8.127%** | USDIDR **18,426** | Brent **$88.2/bbl** | Reserves **$147.9bn** (eff $139.9bn)
+RED: M10 fiscal 87 · M12 polrisk 90 | ORANGE: M4 cmdy 67 · M3 FX 53 (ATTACK ZONE DC+31) · M11 dom 64 | YELLOW: M8 bank 49 · M6 narr 47 · M2 sov 40 · M5 flow 34 | GREEN: M9 mkt 30 · M1 bop 25 · M7 asean 18 · M13 uln 5 · regime 10
+✅ 13 new indicators deployed: nickel $12,628/ton · SBN 89.3% · FDI $17.8B · retail 1.2% · Gini 0.368 · conflict 100 | Health: **92 fresh | 2 aging | 0 stale | 0 critical**
+⚠ BI Rate 6.25% (cumul 150bps); Calvo 4.03pp SEVERE; B-P spiral 2/3; Minsky FIH SPECULATIVE; Moody's review Jan 14 T-23d | Wapres Amran dilantik 11 Des, VP seat aktif
+Thesis #15 hari ke-36 TRIGGERED: 107.6→192bps · 18,426→20,327 · 8.127→9.11% | T+90=Feb 14 2027 | all KS inactive
+
 - **🤝 FERNANDEZ + PRABOWO DIRECT CALL — MSCI SOFTENING (Nov 23, Bloomberg Investigasi)**
 
 > ### 💡 MSCI CEO Discussed Avoiding Indonesia Downgrade — Dalio-Brokered Nov 10 Call
@@ -504,7 +518,7 @@ Update env ke `'partial'` atau `'met'` saat kondisi terpenuhi → P(reversal) au
 
 | Metric | Nov 24 | Threshold | Status |
 |--------|--------|-----------|--------|
-| IHSG | **5,242 pts** | <5,000 = cascade risk | 🟢 above floor |
+| IHSG | **5,165 pts** | <5,000 = cascade risk | 🟢 above floor |
 | A/D ratio | **2.14** | <0.5 = panic territory | 🟢 recovery kuat |
 | P/E | **8.9x** | reversion target 5.5x (P(downgrade)=94%) | 🟡 deep discount |
 | P/E vs Thailand | **−33.5%** discount | convergence → rerating | 🟡 |
@@ -1246,6 +1260,7 @@ bun scripts/shock-scenario.ts --list      # lihat semua preset scenario
 bun scripts/shock-scenario.ts crisis      # full crisis simulation (1997/2008 analog)
 bun scripts/shock-scenario.ts idr-freefall # sudden stop + forced BI hike cycle
 bun scripts/seed-banking-baseline.ts      # seed CAR/LDR dari OJK LSPI (quarterly)
+bun scripts/refresh-new-indicators.ts     # refresh 13 new indicators: nickel/CDS1Y/IHSG vol/SBN%/FDI/PUAB/BPDPKS/DPR/conflict/press/retail/Gini
 bun scripts/refresh-monthly-data.ts       # manual trigger: CPI/GDP/cadev/PMI/ULN/unemployment/subsidi/CPO → DB (cron tgl 8)
 bun scripts/brent-alert.ts               # cek Brent vs BRENT_ALERT_THRESHOLD ($99 default) → macOS notif; crontab 4h
 bun scripts/scd-alert.ts                 # cek SCD score vs macro_scores DB → notif jika ≥75% atau ≥3 RED; crontab 08:30 WIB
