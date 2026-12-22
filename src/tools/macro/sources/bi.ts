@@ -700,3 +700,69 @@ export async function fetchIndoniaBiDirect(): Promise<MacroDataPoint | null> {
 
   return null;
 }
+
+/**
+ * Fetch PUAB (Pasar Uang AntarBank) O/N rate.
+ * Published daily by BI on the same IndONIA/JIBOR page.
+ * PUAB O/N = interbank overnight lending rate; different from IndONIA (which is
+ * the index/average). PUAB stress = banks unwilling to lend to each other overnight.
+ * Env override: BI_PUAB_ON_PCT (follows env-always-wins pattern).
+ */
+export async function fetchPuabOnRate(): Promise<MacroDataPoint | null> {
+  const envVal = process.env.BI_PUAB_ON_PCT;
+  if (envVal) {
+    const val = parseFloat(envVal);
+    if (!isNaN(val) && val >= 1 && val <= 15) {
+      const pt: MacroDataPoint = {
+        indicator: 'puab_on_rate_pct', category: 'banking', date: TODAY(),
+        value: val, unit: '%', source: 'env_manual', fetchedAt: NOW(),
+      };
+      await upsertPoints([pt]);
+      return pt;
+    }
+  }
+
+  if (!process.env.EXASEARCH_API_KEY) return null;
+  try {
+    const { default: Exa } = await import('exa-js');
+    const exa = new Exa(process.env.EXASEARCH_API_KEY);
+    const startDate = new Date(Date.now() - 14 * 86_400_000).toISOString().slice(0, 10);
+    const queries = [
+      'PUAB O/N rate Bank Indonesia overnight persen terbaru',
+      'pasar uang antarbank overnight suku bunga persen BI',
+      'PUAB overnight interbank rate percent Bank Indonesia',
+    ];
+    const pats = [
+      /puab\s*(?:o\/n|overnight)[\s\S]{0,80}?([\d]+[.,][\d]{2,5})\s*%/i,
+      /([\d]+[.,][\d]{2,5})\s*%[\s\S]{0,50}?puab\s*(?:o\/n|overnight)/i,
+      /pasar\s+uang\s+antarbank[\s\S]{0,120}?([\d]+[.,][\d]{2,5})\s*%/i,
+    ];
+    for (const query of queries) {
+      const resp = await exa.search(query, {
+        numResults: 5, type: 'auto', startPublishedDate: startDate,
+        includeDomains: ['bi.go.id', 'bisnis.com', 'cnbcindonesia.com', 'kontan.co.id', 'katadata.co.id'],
+        contents: { text: { maxCharacters: 2000 } },
+      } as Parameters<typeof exa.search>[1]).catch(() => null);
+      if (!resp) continue;
+      for (const r of (resp.results ?? [])) {
+        const text = `${r.title ?? ''} ${(r as any).text ?? ''}`;
+        for (const p of pats) {
+          const m = text.match(p);
+          if (m?.[1]) {
+            const val = parseFloat(m[1].replace(',', '.'));
+            if (!isNaN(val) && val >= 1 && val <= 15) {
+              const pt: MacroDataPoint = {
+                indicator: 'puab_on_rate_pct', category: 'banking', date: TODAY(),
+                value: parseFloat(val.toFixed(4)), unit: '%',
+                source: r.url ?? 'exa_puab', fetchedAt: NOW(),
+              };
+              await upsertPoints([pt]);
+              return pt;
+            }
+          }
+        }
+      }
+    }
+  } catch { /* ignore */ }
+  return null;
+}

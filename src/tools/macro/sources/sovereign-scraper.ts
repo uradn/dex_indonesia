@@ -454,6 +454,52 @@ export async function fetchIndonesiaCdsHistoricalWgb(): Promise<Array<{ date: st
 }
 
 /**
+ * Fetch Indonesia 1Y CDS current value from WorldGovernmentBonds.com.
+ * Uses identical Playwright + WP REST API intercept pattern as CDS 5Y historical.
+ * URL: /cds-historical-data/indonesia/1-year/
+ * Returns the most-recent bar as a single MacroDataPoint.
+ */
+export async function fetchCds1yWgb(): Promise<MacroDataPoint | null> {
+  const { withBrowserPage } = await import('./playwright-browser.js');
+  const today = new Date().toISOString().slice(0, 10);
+
+  const WGB_1Y_URL   = 'https://www.worldgovernmentbonds.com/cds-historical-data/indonesia/1-year/';
+  const API_ENDPOINT = 'https://www.worldgovernmentbonds.com/wp-json/common/v1/historical';
+
+  type WgbQuoteEntry = { CLOSE_VAL: number; DATA_VAL: string };
+  type WgbResponse   = { success: boolean; result: { num: number; quote: Record<string, WgbQuoteEntry> } };
+
+  try {
+    const bars = await withBrowserPage<Array<{ date: string; close: number }>>(async (page) => {
+      const responsePromise = page.waitForResponse(
+        (res) => res.url().startsWith(API_ENDPOINT) && res.request().method() === 'POST',
+        { timeout: 40_000 },
+      );
+      await page.goto(WGB_1Y_URL, { waitUntil: 'load', timeout: 35_000 });
+      const wgbRes = await responsePromise;
+      const data = await wgbRes.json() as WgbResponse;
+      if (!data?.success || !data.result?.quote) return [];
+      const result: Array<{ date: string; close: number }> = [];
+      for (const entry of Object.values(data.result.quote)) {
+        const cds = Number(entry.CLOSE_VAL);
+        if (!entry.DATA_VAL || isNaN(cds) || cds < 5 || cds > 2_000) continue;
+        result.push({ date: entry.DATA_VAL.slice(0, 10), close: cds });
+      }
+      return result.sort((a, b) => b.date.localeCompare(a.date));
+    });
+    if (!bars || bars.length === 0) return null;
+    const latest = bars[0];
+    return {
+      indicator: 'cds_1y_bps', category: 'sovereign', date: latest.date,
+      value: latest.close, unit: 'bps', source: 'wgb_playwright',
+      fetchedAt: today,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Fetch Indonesia interbank rate from Trading Economics (indonia_3m_pct).
  * TE page title: "Indonesia Three Month Interbank Rate" — a term rate (3M tenor),
  * NOT IndONIA O/N. JIBOR was discontinued (O/N Jan 2019, all tenors Jan 2026);

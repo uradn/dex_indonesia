@@ -8,7 +8,7 @@ export type MacroRegime = 'Q1' | 'Q2' | 'Q3' | 'Q4';
 
 export interface MacroDataPoint {
   indicator: string;
-  category: 'fx' | 'bop' | 'sovereign' | 'commodity' | 'flow' | 'regime' | 'banking' | 'pangan' | 'uln';
+  category: 'fx' | 'bop' | 'sovereign' | 'commodity' | 'flow' | 'regime' | 'banking' | 'pangan' | 'uln' | 'fiscal' | 'political' | 'domestic' | 'social' | 'market';
   date: string;          // ISO date YYYY-MM-DD
   value: number;
   unit: string;

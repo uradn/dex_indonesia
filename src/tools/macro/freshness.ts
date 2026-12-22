@@ -159,6 +159,35 @@ export const INDICATORS: IndicatorFreshnessSpec[] = [
   { name: 'cpo_price_myr',               module: 'M4',  freshDays: 65,  yellowDays: 90,  redDays: 120 },
   // ULN/GDP derived ratio — recomputed by ULN engine from BI SULNI quarterly
   { name: 'uln_gdp_ratio_pct',           module: 'M13', freshDays: 100, yellowDays: 140, redDays: 200 },
+
+  // ── NEW INDICATORS (added Dec 2026) ──────────────────────────────────────
+
+  // M4 Nickel LME — Indonesia #1 global producer; $20B+/yr export; daily LME
+  { name: 'nickel_lme_price_usd_ton',    module: 'M4',  freshDays: 3,   yellowDays: 7,   redDays: 14 },
+  // M2 CDS 1Y — term structure slope (1Y vs 5Y = tail risk signal); WGB daily
+  { name: 'cds_1y_bps',                  module: 'M2',  freshDays: 3,   yellowDays: 7,   redDays: 14 },
+  // M9 IHSG daily volume — breadth/conviction metric; IDX closing-check writes this
+  { name: 'ihsg_volume_daily',           module: 'M9',  freshDays: 5,   yellowDays: 10,  redDays: 21 },
+  // M9 IHSG realized vol 30d — computed from ihsg_close_daily; annualized pct
+  { name: 'ihsg_realized_vol_30d_pct',   module: 'M9',  freshDays: 5,   yellowDays: 10,  redDays: 21 },
+  // M10 SBN YTD issuance vs annual target — fiscal execution risk; DJPPR quarterly
+  { name: 'sbn_ytd_issuance_pct',        module: 'M10', freshDays: 35,  yellowDays: 60,  redDays: 90 },
+  // M1 FDI net quarterly — capital account structural health; BKPM quarterly
+  { name: 'fdi_net_bn_quarterly',        module: 'M1',  freshDays: 100, yellowDays: 130, redDays: 180 },
+  // M8 PUAB O/N interbank rate — daily BI; bank liquidity stress gauge
+  { name: 'puab_on_rate_pct',            module: 'M8',  freshDays: 3,   yellowDays: 7,   redDays: 14 },
+  // M10 BPDPKS fund balance — B50 mandate sustainability; CPO levy vs biodiesel burn
+  { name: 'bpdpks_fund_balance_idr_t',   module: 'M10', freshDays: 90,  yellowDays: 120, redDays: 180 },
+  // M12 DPR approval — institutional legitimacy; monthly survey (Indikator/LSI)
+  { name: 'dpr_approval_pct',            module: 'M12', freshDays: 30,  yellowDays: 45,  redDays: 90 },
+  // M12 Regional conflict score — Papua/separatism incidents; Exa weekly count
+  { name: 'regional_conflict_score',     module: 'M12', freshDays: 14,  yellowDays: 30,  redDays: 60 },
+  // M12 Press freedom rank — RSF annual (Apr/May); annual freshness window
+  { name: 'press_freedom_rank',          module: 'M12', freshDays: 365, yellowDays: 420, redDays: 500 },
+  // M11 BPS retail sales growth — BI SPE survey monthly; consumer demand leading indicator
+  { name: 'bps_retail_sales_growth_pct', module: 'M11', freshDays: 35,  yellowDays: 55,  redDays: 90 },
+  // M12 Gini coefficient — BPS annual (March survey); annual freshness window
+  { name: 'gini_coefficient',            module: 'M12', freshDays: 365, yellowDays: 420, redDays: 500 },
 ];
 
 const SPEC_BY_NAME: Map<string, IndicatorFreshnessSpec> = new Map(INDICATORS.map(s => [s.name, s]));
