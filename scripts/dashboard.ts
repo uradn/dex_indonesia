@@ -49,6 +49,12 @@ const NEWS_QUERIES: Record<NewsCategory, string> = {
 let newsCache: NewsCache | null = null;
 let newsRefreshing = false;
 
+// ── Ownership API caches (expensive full ownership_delta scans) ───────────────
+let _coordScoreCache: { data: unknown; expireAt: number } | null = null;
+const COORD_SCORE_TTL_MS = 5 * 60_000; // 5 min — 3 full table scans
+let _institutionsCache: { data: unknown; expireAt: number } | null = null;
+const INSTITUTIONS_TTL_MS = 5 * 60_000; // 5 min — monthly data, stable
+
 // ── MSCI rebalancing news watch ──────────────────────────────────────────────
 const MSCI_REBAL_CACHE_PATH = join(import.meta.dir, '../.dexter/cache/msci-rebal-news.json');
 const MSCI_REBAL_CACHE_TTL_MS = 4 * 3_600_000; // 4h
@@ -7812,7 +7818,15 @@ const server = Bun.serve({
 
     if (url.pathname === '/api/ownership/institutions') {
       const date = url.searchParams.get('date') ?? undefined;
-      try { return Response.json(await getInstitutionalSummary(date)); }
+      const now = Date.now();
+      if (!date && _institutionsCache && now < _institutionsCache.expireAt) {
+        return Response.json(_institutionsCache.data);
+      }
+      try {
+        const data = await getInstitutionalSummary(date);
+        if (!date) _institutionsCache = { data, expireAt: now + INSTITUTIONS_TTL_MS };
+        return Response.json(data);
+      }
       catch (e) { return Response.json({ error: String(e) }, { status: 500 }); }
     }
 
@@ -7864,11 +7878,19 @@ const server = Bun.serve({
     }
 
     if (url.pathname === '/api/ownership/coordination-score') {
+      const now = Date.now();
+      if (_coordScoreCache && now < _coordScoreCache.expireAt) {
+        return Response.json(_coordScoreCache.data);
+      }
       const lq45 = (process.env.LQ45_REMOVAL_TICKERS ?? '').split(',').map(s => s.trim()).filter(Boolean);
       const ftse = (process.env.FTSE_REMOVAL_TICKERS ?? '').split(',').map(s => s.trim()).filter(Boolean);
       const msci = (process.env.MSCI_REMOVAL_TICKERS ?? '').split(',').map(s => s.trim()).filter(Boolean);
       const watchTickers = [...new Set([...lq45, ...ftse, ...msci])];
-      try { return Response.json(await getCoordinationScore(watchTickers)); }
+      try {
+        const data = await getCoordinationScore(watchTickers);
+        _coordScoreCache = { data, expireAt: now + COORD_SCORE_TTL_MS };
+        return Response.json(data);
+      }
       catch (e) { return Response.json({ error: String(e) }, { status: 500 }); }
     }
 
