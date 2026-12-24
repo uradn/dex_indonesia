@@ -6436,7 +6436,7 @@ async function loadDailyFlow() {
         var col = net >= 0 ? 'var(--green)' : 'var(--red)';
         var sign = net >= 0 ? '+' : '';
         return '<tr>' +
-          '<td style="font-weight:600;cursor:pointer;color:var(--accent)" onclick="document.getElementById(\'emiten-code\').value=\'' + r.share_code + '\';switchTab(\'emiten\');loadEmiten()">' + esc(r.share_code) + '</td>' +
+          '<td style="font-weight:600;cursor:pointer;color:var(--accent)" data-code="' + esc(r.share_code) + '" onclick="gotoEmiten(this.dataset.code)">' + esc(r.share_code) + '</td>' +
           '<td style="text-align:right;color:var(--green)">' + r.foreign_buy_idr_mn.toFixed(0) + '</td>' +
           '<td style="text-align:right;color:var(--red)">' + r.foreign_sell_idr_mn.toFixed(0) + '</td>' +
           '<td style="text-align:right;color:' + col + ';font-weight:600">' + sign + net.toFixed(0) + '</td>' +
